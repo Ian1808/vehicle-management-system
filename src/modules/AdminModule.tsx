@@ -29,6 +29,7 @@ import VehicleEditModal, { type VehicleEditPayload } from '@/components/admin/Ve
 import { getPhotoStageRules } from '@/lib/photoStages'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { ROLE_OPTIONS } from '@/lib/roles'
+import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
 
 type Vehicle = {
     id: string
@@ -36,6 +37,7 @@ type Vehicle = {
     chassis_number: string
     make_model_year: string
     insurance_panel: string
+    bank_name?: string | null
     status: string
     intake_cost: number
     market_value: number
@@ -691,6 +693,10 @@ export default function AdminModule() {
 
     // ---- Staged edit session (view-only default; Edit Details unlocks) ----
 
+    // A Road Ready vehicle is view-only. An admin can still move it back to an
+    // earlier status, which unlocks the rest once saved.
+    const canEditDetails = editMode && !isReleased(selectedVehicle?.status)
+
     function clearStaged() {
         setStagedVehicle(null)
         setStagedStatus(null)
@@ -780,13 +786,14 @@ export default function AdminModule() {
                     chassis_number: stagedVehicle.chassis_number,
                     make_model_year: stagedVehicle.make_model_year,
                     insurance_panel: stagedVehicle.insurance_panel,
+                    ...(stagedVehicle.bank_name !== undefined ? { bank_name: stagedVehicle.bank_name } : {}),
                     intake_cost: stagedVehicle.intake_cost,
                     market_value: stagedVehicle.market_value,
                     repair_cost: stagedVehicle.repair_cost,
                     updated_at: new Date().toISOString(),
                 })
                 .eq('id', selectedVehicle.id)
-            if (error) { showToast('Error saving vehicle details: ' + error.message, 'error'); return }
+            if (error) { showToast('Error saving vehicle details: ' + vehicleSaveError(error.message), 'error'); return }
             setSelectedVehicle(prev => prev ? { ...prev, ...stagedVehicle } : prev)
         }
 
@@ -1197,7 +1204,7 @@ export default function AdminModule() {
                 <StaffUserModal
                     isDark={isDark}
                     companies={companies.map(c => ({ id: c.id, name: c.name }))}
-                    allowRoles={['admin', 'manager', 'front_desk', 'technician', 'bidder']}
+                    allowRoles={['admin', 'manager', 'front_desk', 'technician']}
                     onSubmit={handleCreateStaffUser}
                     onClose={() => setShowUserModal(false)}
                 />
@@ -1210,7 +1217,7 @@ export default function AdminModule() {
                     user={editingUser}
                     title="Edit Staff Account"
                     subtitle="Update details, role, company, and credentials."
-                    allowRoles={['admin', 'manager', 'front_desk', 'technician', 'bidder']}
+                    allowRoles={['admin', 'manager', 'front_desk', 'technician']}
                     companies={companies.map(c => ({ id: c.id, name: c.name }))}
                     showCompany
                     onSubmit={handleEditStaffUser}
@@ -1522,6 +1529,12 @@ export default function AdminModule() {
                                         <StatusBadge status={stagedStatus || selectedVehicle.status} />
                                     </div>
                                     <p className="text-xs font-semibold text-slate-400 mt-1">{(stagedVehicle?.make_model_year || selectedVehicle.make_model_year)} • VIN: {stagedVehicle?.chassis_number || selectedVehicle.chassis_number}</p>
+                                    <p className="text-xs font-semibold text-slate-400 mt-1">Insurance: {(stagedVehicle?.insurance_panel ?? selectedVehicle.insurance_panel) || 'None'} • Bank: {(stagedVehicle?.bank_name ?? selectedVehicle.bank_name) || 'None'}</p>
+                                    {isReleased(selectedVehicle.status) && (
+                                        <p className={`text-[11px] font-bold mt-2 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                                            🔒 Road Ready — view only. To make a correction, press Edit Details and change the status first.
+                                        </p>
+                                    )}
                                     {stagedVehicle && (
                                         <p className="text-[11px] font-bold uppercase tracking-wider mt-2 text-purple-400">
                                             ● Vehicle details staged — Intake RM {stagedVehicle.intake_cost.toLocaleString()} • Market RM {stagedVehicle.market_value.toLocaleString()} • Repair RM {stagedVehicle.repair_cost.toLocaleString()}
@@ -1552,7 +1565,7 @@ export default function AdminModule() {
                                             ✏️ Edit Details
                                         </button>
                                     )}
-                                    {editMode && (
+                                    {canEditDetails && (
                                         <button
                                             type="button"
                                             onClick={() => setEditingVehicle(selectedVehicle)}
@@ -1601,10 +1614,10 @@ export default function AdminModule() {
                                                 <div>
                                                     <p className="text-xs font-extrabold uppercase tracking-wider mb-1">{adminDocumentLabel(cat)}</p>
                                                     <p className={`text-xs font-semibold mb-4 ${doc ? 'text-emerald-400' : 'text-slate-500'}`}>{doc ? '✓ Uploaded' : 'Missing'}</p>
-                                                    {editMode && queuedRemove && (
+                                                    {canEditDetails && queuedRemove && (
                                                         <p className="-mt-3 mb-3 text-[9px] font-bold uppercase tracking-wider text-rose-400">● Will be removed on save</p>
                                                     )}
-                                                    {editMode && queuedUpload && (
+                                                    {canEditDetails && queuedUpload && (
                                                         <p className="-mt-3 mb-3 text-[9px] font-bold uppercase tracking-wider text-purple-400">● Queued — upload on save</p>
                                                     )}
                                                 </div>
@@ -1613,11 +1626,11 @@ export default function AdminModule() {
                                                         <button
                                                             type="button"
                                                             onClick={() => setPreviewMedia({ items: [{ url: doc.file_url, title: `${selectedVehicle.plate_number} - ${adminDocumentLabel(cat)}` }], index: 0 })}
-                                                            className={`${editMode ? 'w-1/2' : 'w-full'} text-center py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-purple-300 border-slate-700' : 'bg-white hover:bg-slate-100 text-purple-600 border-slate-200'}`}
+                                                            className={`${canEditDetails ? 'w-1/2' : 'w-full'} text-center py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-purple-300 border-slate-700' : 'bg-white hover:bg-slate-100 text-purple-600 border-slate-200'}`}
                                                         >
                                                             View Document
                                                         </button>
-                                                        {editMode && (
+                                                        {canEditDetails && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => stageDocRemove(cat)}
@@ -1628,7 +1641,7 @@ export default function AdminModule() {
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    editMode && (
+                                                    canEditDetails && (
                                                         <div>
                                                             <label htmlFor={`admin-file-${cat}`} className="w-full block text-center bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-xl text-xs font-bold cursor-pointer shadow-md">
                                                                 {uploadingCategory === cat ? 'Uploading…' : 'Upload File'}
@@ -1650,8 +1663,9 @@ export default function AdminModule() {
                                     vehiclePlate={selectedVehicle.plate_number}
                                     companyId={null}
                                     isAdmin
-                                    readOnly={!editMode}
-                                    staged={editMode}
+                                    readOnly={!canEditDetails}
+                                    released={isReleased(selectedVehicle.status)}
+                                    staged={canEditDetails}
                                     onCommitReady={(fn) => { commitAssignmentsRef.current = fn }}
                                     onResetReady={(fn) => { resetAssignmentsRef.current = fn }}
                                     showToast={showToast}
@@ -1666,8 +1680,8 @@ export default function AdminModule() {
                                     phase="before"
                                     vehiclePlate={selectedVehicle.plate_number}
                                     onView={(url) => openPhaseGallery('photo_before', url)}
-                                    onRemove={editMode ? requestRemovePhoto : undefined}
-                                    pendingRemovalIds={editMode ? pendingPhotoRemovals.map(p => p.id) : undefined}
+                                    onRemove={canEditDetails ? requestRemovePhoto : undefined}
+                                    pendingRemovalIds={canEditDetails ? pendingPhotoRemovals.map(p => p.id) : undefined}
                                 />
                             )}
 
@@ -1679,8 +1693,8 @@ export default function AdminModule() {
                                     phase="after"
                                     vehiclePlate={selectedVehicle.plate_number}
                                     onView={(url) => openPhaseGallery('photo_after', url)}
-                                    onRemove={editMode ? requestRemovePhoto : undefined}
-                                    pendingRemovalIds={editMode ? pendingPhotoRemovals.map(p => p.id) : undefined}
+                                    onRemove={canEditDetails ? requestRemovePhoto : undefined}
+                                    pendingRemovalIds={canEditDetails ? pendingPhotoRemovals.map(p => p.id) : undefined}
                                 />
                             )}
 
@@ -1690,8 +1704,8 @@ export default function AdminModule() {
                                     mediaItems={mediaItems}
                                     vehiclePlate={selectedVehicle.plate_number}
                                     onView={(url) => openAdditionalGallery(url)}
-                                    onRemove={editMode ? requestRemovePhoto : undefined}
-                                    pendingRemovalIds={editMode ? pendingPhotoRemovals.map(p => p.id) : undefined}
+                                    onRemove={canEditDetails ? requestRemovePhoto : undefined}
+                                    pendingRemovalIds={canEditDetails ? pendingPhotoRemovals.map(p => p.id) : undefined}
                                 />
                             )}
                         </div>

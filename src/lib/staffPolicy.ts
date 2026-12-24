@@ -5,11 +5,11 @@
 // Manager screens. Anything that decides "may this caller create/remove this
 // account" belongs here, so the route stays a thin transport layer.
 
-export const STAFF_ROLES = ['admin', 'manager', 'front_desk', 'technician', 'bidder'] as const
+export const STAFF_ROLES = ['admin', 'manager', 'front_desk', 'technician'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
 
 /** Roles a manager may hand out inside their own company. */
-export const MANAGER_CREATABLE_ROLES: readonly StaffRole[] = ['front_desk', 'technician', 'bidder']
+export const MANAGER_CREATABLE_ROLES: readonly StaffRole[] = ['front_desk', 'technician']
 
 /** 3–32 chars, starts alphanumeric, then letters/digits/dot/underscore/dash. */
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/
@@ -21,7 +21,6 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
     manager: 'Manager',
     front_desk: 'Front Desk',
     technician: 'Technician',
-    bidder: 'Bidder',
 }
 
 export function isStaffRole(value: string): value is StaffRole {
@@ -138,7 +137,7 @@ export function decideCreateScope(
         return {
             allowed: false,
             status: 403,
-            message: 'Managers can only create front desk, technician or bidder accounts.',
+            message: 'Managers can only create front desk or technician accounts.',
         }
     }
     if (!caller.companyId) {
@@ -149,7 +148,7 @@ export function decideCreateScope(
 
 /**
  * Decides whether `caller` may remove `target`. Admins may remove anyone except
- * themselves; managers may remove front desk / technician / bidder accounts in
+ * themselves; managers may remove front desk / technician accounts in
  * their own company only.
  */
 export function decideDelete(

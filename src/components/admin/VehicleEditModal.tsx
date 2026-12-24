@@ -7,6 +7,8 @@ export type VehicleEditPayload = {
     chassis_number: string
     make_model_year: string
     insurance_panel: string
+    /** Present only when it was changed. */
+    bank_name?: string
     intake_cost: number
     market_value: number
     repair_cost: number
@@ -19,6 +21,7 @@ type VehicleEditModalProps = {
         chassis_number: string
         make_model_year: string
         insurance_panel: string
+        bank_name?: string | null
         intake_cost: number
         market_value: number
         repair_cost: number
@@ -35,6 +38,7 @@ export default function VehicleEditModal({ vehicle, isDark, onClose, onSave }: V
     const [chassis, setChassis] = useState(vehicle?.chassis_number || '')
     const [makeModelYear, setMakeModelYear] = useState(vehicle?.make_model_year || '')
     const [insurancePanel, setInsurancePanel] = useState(vehicle?.insurance_panel || '')
+    const [bankName, setBankName] = useState(vehicle?.bank_name || '')
     const [intakeCost, setIntakeCost] = useState(vehicle?.intake_cost ? String(vehicle.intake_cost) : '')
     const [marketValue, setMarketValue] = useState(vehicle?.market_value ? String(vehicle.market_value) : '')
     const [repairCost, setRepairCost] = useState(vehicle?.repair_cost ? String(vehicle.repair_cost) : '')
@@ -55,6 +59,7 @@ export default function VehicleEditModal({ vehicle, isDark, onClose, onSave }: V
             chassis_number: chassis.trim().toUpperCase(),
             make_model_year: makeModelYear.trim(),
             insurance_panel: insurancePanel.trim(),
+            ...(bankName.trim() !== (vehicle?.bank_name || '') ? { bank_name: bankName.trim() } : {}),
             intake_cost: intakeCost ? parseFloat(intakeCost) : 0,
             market_value: marketValue ? parseFloat(marketValue) : 0,
             repair_cost: repairCost ? parseFloat(repairCost) : 0,
@@ -91,6 +96,11 @@ export default function VehicleEditModal({ vehicle, isDark, onClose, onSave }: V
                     <div>
                         <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Insurance Panel</label>
                         <input type="text" placeholder="e.g. Allianz General" value={insurancePanel} onChange={(e) => setInsurancePanel(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                    </div>
+
+                    <div>
+                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Bank</label>
+                        <input type="text" placeholder="e.g. Maybank" value={bankName} onChange={(e) => setBankName(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

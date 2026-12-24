@@ -32,7 +32,7 @@ export default function StaffUserModal({
     onClose,
     companies = [],
     fixedCompanyId,
-    allowRoles = ['admin', 'manager', 'front_desk', 'technician', 'bidder'],
+    allowRoles = ['admin', 'manager', 'front_desk', 'technician'],
     title = 'Register New Staff Member',
     subtitle = 'Create credentials and assign initial operational permissions.',
     submitLabel = 'Create Staff Account',

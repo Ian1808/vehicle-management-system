@@ -12,6 +12,10 @@ import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
 import CompanyNameModal from '@/components/ui/CompanyNameModal'
+import { errorMessage } from '@/lib/errors'
+import { MANAGER_ASSIGNABLE_ROLES } from '@/lib/roles'
+import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
+import { fetchVehicleStatus } from '@/services/vehicleService'
 import VehicleEditModal, { type VehicleEditPayload } from '@/components/admin/VehicleEditModal'
 import FrontDeskModule from '@/modules/FrontDeskModule'
 import ManagerStaffModule from '@/modules/ManagerStaffModule'
@@ -24,6 +28,7 @@ type CompanyVehicle = {
     chassis_number: string
     make_model_year: string
     insurance_panel: string
+    bank_name?: string | null
     status: string
     intake_cost?: number | null
     market_value?: number | null
@@ -80,6 +85,10 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
     async function handleSaveVehicleEdit(payload: VehicleEditPayload): Promise<boolean> {
         if (!editingVehicle) return false
         try {
+            if (isReleased(await fetchVehicleStatus(editingVehicle.id))) {
+                showToast('This vehicle is Road Ready and can only be viewed.', 'error')
+                return false
+            }
             const { error } = await supabase
                 .from('vehicles')
                 .update({
@@ -87,6 +96,7 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
                     chassis_number: payload.chassis_number,
                     make_model_year: payload.make_model_year,
                     insurance_panel: payload.insurance_panel,
+                    ...(payload.bank_name !== undefined ? { bank_name: payload.bank_name } : {}),
                     intake_cost: payload.intake_cost,
                     market_value: payload.market_value,
                     repair_cost: payload.repair_cost,
@@ -101,7 +111,7 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
             if (viewCompanyId) await loadCompanyData(viewCompanyId)
             return true
         } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Failed to update vehicle'
+            const msg = vehicleSaveError(errorMessage(err, 'Failed to update vehicle'))
             showToast(msg.includes('duplicate key value violates unique constraint') ? 'Another vehicle already uses this plate or chassis number.' : msg, 'error')
             return false
         }
@@ -111,13 +121,15 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
         const [vehRes, staffRes] = await Promise.all([
             supabase
                 .from('vehicles')
-                .select('id, plate_number, chassis_number, make_model_year, insurance_panel, status, intake_cost, market_value, repair_cost')
+                .select('*')
                 .eq('company_id', companyId)
                 .eq('is_deleted', false),
             supabase
                 .from('users')
                 .select('id, full_name, role, technician_type, specialty')
-                .eq('company_id', companyId),
+                .eq('company_id', companyId)
+                // Same roles as the Manage Staff list, so the two totals agree.
+                .in('role', MANAGER_ASSIGNABLE_ROLES),
         ])
 
         if (vehRes.error) console.warn('[ManagerDashboard] vehicles fetch:', vehRes.error.message)
@@ -408,14 +420,16 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
                                             >
                                                 Open Vehicle →
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setEditingVehicle(v)}
-                                                className={`px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-amber-700 border-slate-200'}`}
-                                                title="Edit vehicle details & costs"
-                                            >
-                                                ✏️
-                                            </button>
+                                            {!isReleased(v.status) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setEditingVehicle(v)}
+                                                    className={`px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-amber-700 border-slate-200'}`}
+                                                    title="Edit vehicle details & costs"
+                                                >
+                                                    ✏️
+                                                </button>
+                                            )}
                                         </div>
                                     </Card>
                                 ))}
@@ -447,6 +461,7 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
                         chassis_number: editingVehicle.chassis_number || '',
                         make_model_year: editingVehicle.make_model_year,
                         insurance_panel: editingVehicle.insurance_panel || '',
+                        bank_name: editingVehicle.bank_name || '',
                         intake_cost: Number(editingVehicle.intake_cost || 0),
                         market_value: Number(editingVehicle.market_value || 0),
                         repair_cost: Number(editingVehicle.repair_cost || 0),

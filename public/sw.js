@@ -30,6 +30,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
 
+  // Private vehicle files: never keep a copy in the offline cache.
+  if (url.pathname === '/api/files') return
+
   // Dev mode (localhost): never intercept. The dev server recompiles chunks
   // in place with stable names, so cache-first would hand browsers stale UI
   // after every edit. PWA caching only kicks in for the deployed app.

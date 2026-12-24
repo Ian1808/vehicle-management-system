@@ -22,6 +22,8 @@ import EmptyState from '@/components/ui/EmptyState'
 import ResponsiveTable from '@/components/ui/ResponsiveTable'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
+import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError } from '@/lib/vehicleRules'
+import { fetchAssignmentsForVehicle } from '@/services/assignmentService'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
 
 type Vehicle = {
@@ -30,6 +32,7 @@ type Vehicle = {
   chassis_number: string
   make_model_year: string
   insurance_panel: string
+  bank_name?: string | null
   status: string
   intake_cost: number
   market_value: number
@@ -218,6 +221,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     chassis_number: string
     make_model_year: string
     insurance_panel: string
+    bank_name?: string
     intake_cost: number
     market_value: number
     grantFile?: File | null
@@ -291,7 +295,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
       const list = await fetchActiveVehicles(userRole === 'admin' ? null : userCompanyId)
       setVehicles(list)
     } catch (err) {
-      const msg = errorMessage(err, 'Failed to save vehicle')
+      const msg = vehicleSaveError(errorMessage(err, 'Failed to save vehicle'))
       showToast(msg.includes('duplicate key value violates unique constraint') ? 'A vehicle with this plate or chassis number is already registered.' : msg, 'error')
     }
   }
@@ -426,16 +430,32 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     })
   }
 
-  function handleMarkRoadReady() {
+  // Front desk does the final check, so unfinished third-party jobs stop the release.
+  async function hasPendingJobs(vehicleId: string): Promise<boolean> {
+    const pending = pendingJobs(await fetchAssignmentsForVehicle(vehicleId))
+    if (pending.length === 0) return false
+    showToast(pendingJobsMessage(pending.length), 'error')
+    setDetailTab('workshop')
+    return true
+  }
+
+  async function handleMarkRoadReady() {
     if (!selectedVehicle) return
+    try {
+      if (await hasPendingJobs(selectedVehicle.id)) return
+    } catch (err) {
+      showToast(errorMessage(err, 'Could not check third-party jobs. Please try again.'), 'error')
+      return
+    }
     setConfirmModal({
       title: 'Mark Road Ready',
-      message: `Release vehicle ${selectedVehicle.plate_number} for customer hand-over? Photo evidence and documents stay archived, and details stay locked.`,
+      message: `Release vehicle ${selectedVehicle.plate_number} for customer hand-over? After this the vehicle can only be viewed.`,
       confirmText: 'Mark Road Ready',
       confirmVariant: 'success',
       onConfirm: async () => {
         setConfirmModal(null)
         try {
+          if (await hasPendingJobs(selectedVehicle.id)) return
           await updateVehicleStatus(selectedVehicle.id, 'road_ready')
           setSelectedVehicle({ ...selectedVehicle, status: 'road_ready' })
           showToast(`${selectedVehicle.plate_number} marked Road Ready — ready for hand-over.`, 'success')
@@ -598,9 +618,11 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   // Front desk: editable while the job is open, locked once the vehicle is completed / road ready.
   const restrictedRole = userRole === 'manager' || userRole === 'admin'
   const archivedStatus = selectedVehicle?.status === 'completed' || selectedVehicle?.status === 'road_ready'
-  const editing = restrictedRole && editMode
-  const canEditCore = restrictedRole ? editMode : !archivedStatus
-  const canEditPhotos = restrictedRole && editMode
+  // Road Ready is view-only for every role here; only the Admin Hub can reopen it.
+  const released = isReleased(selectedVehicle?.status)
+  const editing = restrictedRole && editMode && !released
+  const canEditCore = restrictedRole ? editing : !archivedStatus
+  const canEditPhotos = editing
 
   function clearStaged() {
     setStagedCosts({})
@@ -626,6 +648,11 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   async function handleSaveChanges() {
     setShowSaveDiscard(false)
     try {
+      // Releasing the vehicle: apply job changes first, then stop if any are unfinished.
+      if (stagedStatusChange === 'road_ready' && selectedVehicle) {
+        await commitAssignmentsRef.current?.()
+        if (await hasPendingJobs(selectedVehicle.id)) return
+      }
       // Costs
       const costEntries = Object.entries(stagedCosts)
       if (costEntries.length > 0) {
@@ -769,7 +796,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
               }} className={`text-xs font-bold px-3.5 py-2 rounded-xl border cursor-pointer ${isDark ? 'border-slate-800 bg-slate-950 text-blue-400' : 'border-slate-200 bg-white text-blue-600'}`}>
                 {detailOnly ? '← Back to Fleet' : '← Back to Registry'}
               </button>
-              {restrictedRole && (
+              {restrictedRole && !released && (
                 <button
                   onClick={() => editMode ? (hasStagedChanges() ? setShowSaveDiscard(true) : handleSaveChanges()) : requestEnterEditMode()}
                   className={editMode
@@ -800,11 +827,13 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 <div className={`px-5 py-4 rounded-2xl border w-full sm:w-auto ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                   <p className="text-[10px] uppercase text-slate-400 font-extrabold tracking-wider">Insurance Panel</p>
                   <p className={`text-base font-black mt-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedVehicle.insurance_panel || 'None Assigned'}</p>
+                  <p className="mt-3 text-[10px] uppercase text-slate-400 font-extrabold tracking-wider">Bank</p>
+                  <p className={`text-base font-black mt-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedVehicle.bank_name || 'None Assigned'}</p>
                 </div>
               </div>
 
               {/* Vehicle status override — manager/admin only, staged until Save */}
-              {restrictedRole && (
+              {restrictedRole && !released && (
                 <div className={`mt-5 rounded-2xl border p-4 ${isDark ? 'bg-slate-900/70 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <p className="text-[10px] uppercase font-extrabold tracking-wider text-slate-400">🔄 Vehicle Status Override</p>
@@ -893,7 +922,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                         {selectedVehicle.status === 'completed' && (restrictedRole
                           ? 'Repair complete — all photo evidence and documents are archived.'
                           : 'Repair complete — all photo evidence and documents are archived. Press “Mark Road Ready” to confirm vehicle is ready.')}
-                        {selectedVehicle.status === 'road_ready' && 'Vehicle is Road Ready. Details are locked.'}
+                        {selectedVehicle.status === 'road_ready' && 'Vehicle is Road Ready. It can only be viewed.'}
                         {!['intake', 'pending_before_photos', 'in_repair', 'pending_after_photos', 'completed', 'road_ready'].includes(selectedVehicle.status) && 'Managing this vehicle.'}
                       </p>
                       {!restrictedRole && selectedVehicle.status === 'completed' && (
@@ -904,9 +933,9 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                           🏁 Mark as Road Ready
                         </button>
                       )}
-                      {!restrictedRole && archivedStatus && (
+                      {(released || (!restrictedRole && archivedStatus)) && (
                         <div className={`shrink-0 px-3 py-2 rounded-xl border text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'border-slate-700 bg-slate-900 text-slate-400' : 'border-slate-200 bg-white text-slate-500'}`}>
-                          🔒 Details locked — manager can amend
+                          {released ? '🔒 View only' : '🔒 Details locked — manager can amend'}
                         </div>
                       )}
                       {selectedVehicle.status === 'intake' && canEditCore && (
@@ -1121,7 +1150,9 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                   vehiclePlate={selectedVehicle.plate_number}
                   companyId={userCompanyId}
                   isAdmin={userRole === 'admin'}
-                  readOnly={restrictedRole && !editMode}
+                  readOnly={released || (restrictedRole && !editMode)}
+                  released={released}
+                  finalCheck={!restrictedRole && selectedVehicle.status === 'completed'}
                   staged={editing}
                   onCommitReady={(fn) => { commitAssignmentsRef.current = fn }}
                   onResetReady={(fn) => { resetAssignmentsRef.current = fn }}
