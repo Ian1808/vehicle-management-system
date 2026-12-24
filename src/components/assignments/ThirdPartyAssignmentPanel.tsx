@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createClient } from '@/utils/supabase/client'
+import { fileSrc } from '@/lib/fileAccess'
+import ConfirmModal from '@/components/ui/ConfirmModal'
 import {
     fetchThirdPartyTechnicians,
     fetchAssignmentsForVehicle,
@@ -31,6 +33,10 @@ type Props = {
     companyId?: string | null
     isAdmin?: boolean
     readOnly?: boolean
+    /** Vehicle is Road Ready: nothing here can change. */
+    released?: boolean
+    /** Completed vehicle at front desk: only unfinished jobs can be settled. */
+    finalCheck?: boolean
     staged?: boolean
     onCommitReady?: (fn: (() => Promise<void>) | null) => void
     onResetReady?: (fn: (() => Promise<void>) | null) => void
@@ -50,13 +56,14 @@ type PendingOp =
     | { type: 'unassign'; assignmentId: string }
     | { type: 'complete'; assignmentId: string }
 
-export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePlate, companyId, isAdmin = false, readOnly = false, staged = false, onCommitReady, onResetReady, showToast }: Props) {
+export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePlate, companyId, isAdmin = false, readOnly = false, released = false, finalCheck = false, staged = false, onCommitReady, onResetReady, showToast }: Props) {
     const [assignments, setAssignments] = useState<VehicleAssignment[]>([])
     const [techs, setTechs] = useState<ThirdPartyTech[]>([])
     const [selectedTechId, setSelectedTechId] = useState('')
     const [loading, setLoading] = useState(true)
     const [media, setMedia] = useState<MediaRow[]>([])
     const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+    const [removeTarget, setRemoveTarget] = useState<VehicleAssignment | null>(null)
     const [pendingOps, setPendingOps] = useState<PendingOp[]>([])
     const pendingOpsRef = useRef<PendingOp[]>([])
     useEffect(() => { pendingOpsRef.current = pendingOps }, [pendingOps])
@@ -249,9 +256,9 @@ export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePl
                                                     ✓ Mark Part Complete
                                                 </button>
                                             )}
-                                            {!readOnly && (
+                                            {!readOnly && !(finalCheck && a.status === 'completed') && (
                                                 <button
-                                                    onClick={() => handleUnassign(a)}
+                                                    onClick={() => (staged ? handleUnassign(a) : setRemoveTarget(a))}
                                                     className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200'}`}
                                                     title="Remove assignment"
                                                 >
@@ -272,7 +279,7 @@ export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePl
                                                     title="View work photo"
                                                 >
                                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img src={ph.file_url} alt="Third-party work evidence" className="w-full h-full object-cover" />
+                                                    <img src={fileSrc(ph.file_url)} alt="Third-party work evidence" className="w-full h-full object-cover" />
                                                 </button>
                                             ))}
                                             <span className={`text-[10px] font-bold uppercase tracking-wider ${labelClass}`}>{photos.length} photo{photos.length > 1 ? 's' : ''} attached</span>
@@ -289,7 +296,9 @@ export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePl
                     )}
 
                     {readOnly ? (
-                        <p className={`text-[10px] font-semibold ${labelClass}`}>View-only — enable Edit Details to manage assignments.</p>
+                        <p className={`text-[10px] font-semibold ${labelClass}`}>{released ? 'View only — this vehicle is Road Ready.' : 'View-only — enable Edit Details to manage assignments.'}</p>
+                    ) : finalCheck ? (
+                        <p className={`text-[10px] font-semibold ${labelClass}`}>This vehicle is completed. Finished jobs are locked; unfinished jobs must be completed or removed before Road Ready.</p>
                     ) : (
                         <div className={`border rounded-2xl p-4 flex flex-col sm:flex-row gap-3 sm:items-center ${panelCard}`}>
                         <div className="flex-1 min-w-0">
@@ -328,11 +337,23 @@ export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePl
                 </div>
             )}
 
+            {removeTarget && (
+                <ConfirmModal
+                    title="Remove Assignment"
+                    message={`Remove ${removeTarget.users?.full_name || 'this technician'}'s job from ${vehiclePlate}? This cannot be undone.`}
+                    confirmText="Remove Job"
+                    confirmVariant="danger"
+                    onConfirm={() => { const target = removeTarget; setRemoveTarget(null); handleUnassign(target) }}
+                    onCancel={() => setRemoveTarget(null)}
+                    isDark={isDark}
+                />
+            )}
+
             {previewUrl && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setPreviewUrl(null)}>
                     <div className="max-h-full max-w-full overflow-auto" onClick={(e) => e.stopPropagation()}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={previewUrl} alt="Third-party work evidence" className="max-h-[85vh] rounded-2xl border border-slate-700" />
+                        <img src={fileSrc(previewUrl)} alt="Third-party work evidence" className="max-h-[85vh] rounded-2xl border border-slate-700" />
                         <button
                             onClick={() => setPreviewUrl(null)}
                             className="mt-3 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer"

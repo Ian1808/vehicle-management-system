@@ -38,6 +38,7 @@ export async function insertVehicle(vehicleData: {
     chassis_number: string
     make_model_year: string
     insurance_panel?: string
+    bank_name?: string
     intake_cost?: number
     market_value?: number
     created_by?: string | null
@@ -55,6 +56,8 @@ export async function insertVehicle(vehicleData: {
             chassis_number: vehicleData.chassis_number,
             make_model_year: vehicleData.make_model_year,
             insurance_panel: vehicleData.insurance_panel,
+            // Sent only when filled in, so intake still works before the bank column exists.
+            ...(vehicleData.bank_name ? { bank_name: vehicleData.bank_name } : {}),
             intake_cost: vehicleData.intake_cost,
             market_value: vehicleData.market_value,
             created_by: vehicleData.created_by,
@@ -66,6 +69,18 @@ export async function insertVehicle(vehicleData: {
 
     if (error) throw new Error(error.message)
     return data?.id ?? null
+}
+
+/** Reads the current status, so a page left open does not act on an out-of-date one. */
+export async function fetchVehicleStatus(vehicleId: string): Promise<string | null> {
+    const { data, error } = await supabase
+        .from('vehicles')
+        .select('status')
+        .eq('id', vehicleId)
+        .maybeSingle()
+
+    if (error) throw new Error(error.message)
+    return data?.status ?? null
 }
 
 export async function updateVehicleStatus(vehicleId: string, newStatus: string) {

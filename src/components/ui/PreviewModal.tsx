@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react'
+import { fileSrc } from '@/lib/fileAccess'
 
 export type PreviewItem = { url: string; title: string }
 export type PreviewState = { items: PreviewItem[]; index: number } | null
@@ -34,6 +35,7 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
     const canNext = count > 1 && preview.index < count - 1
     const zoom = ZOOM_LEVELS[zoomIdx]
     const isPdf = item.url.includes('.pdf')
+    const src = fileSrc(item.url)
 
     return (
         <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -70,10 +72,10 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
                         </button>
                     )}
                     {isPdf ? (
-                        <iframe src={item.url} className="w-full h-[60vh] rounded-xl border-0" title={item.title} />
+                        <iframe src={src} className="w-full h-[60vh] rounded-xl border-0" title={item.title} />
                     ) : zoom === 1 ? (
                         <img
-                            src={item.url}
+                            src={src}
                             alt={item.title}
                             onClick={() => setZoomIdx(1)}
                             title="Click to zoom in"
@@ -82,7 +84,7 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
                     ) : (
                         <div className="w-full h-[60vh] overflow-auto rounded-xl bg-slate-950/50">
                             <img
-                                src={item.url}
+                                src={src}
                                 alt={item.title}
                                 onClick={() => setZoomIdx(0)}
                                 title="Click to reset zoom"
@@ -142,7 +144,7 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
 
                 <div className={`flex flex-wrap justify-end gap-3 pt-2 border-t ${isDark ? 'border-slate-800/80' : 'border-slate-200'}`}>
                     <button
-                        onClick={() => onDownload(item.url, item.title)}
+                        onClick={() => onDownload(src, item.title)}
                         className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-1.5"
                     >
                         💾 Download

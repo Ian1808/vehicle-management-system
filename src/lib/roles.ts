@@ -1,11 +1,10 @@
-export type Role = 'admin' | 'manager' | 'front_desk' | 'technician' | 'bidder'
+export type Role = 'admin' | 'manager' | 'front_desk' | 'technician'
 
 export const ROLE_OPTIONS: { value: Role; label: string }[] = [
     { value: 'admin', label: 'Administrator' },
     { value: 'manager', label: 'Manager' },
     { value: 'front_desk', label: 'Front Desk' },
     { value: 'technician', label: 'Technician' },
-    { value: 'bidder', label: 'Bidder' },
 ]
 
 // Roles a Manager may assign to staff under their own company.

@@ -1,5 +1,7 @@
 "use client"
 
+import { fileSrc } from '@/lib/fileAccess'
+
 type PhotoThumbProps = {
     url: string
     alt: string
@@ -11,7 +13,7 @@ export default function PhotoThumb({ url, alt, onClick, className = 'h-24' }: Ph
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-            src={url}
+            src={fileSrc(url)}
             alt={alt}
             onClick={onClick}
             loading="lazy"

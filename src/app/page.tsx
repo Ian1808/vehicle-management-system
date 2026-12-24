@@ -11,7 +11,7 @@ import AdminModule from '@/modules/AdminModule'
 import ManagerDashboardModule from '@/modules/ManagerDashboardModule'
 import ManagerPanelBanksModule from '@/modules/ManagerPanelBanksModule'
 
-type Role = 'admin' | 'manager' | 'front_desk' | 'technician' | 'bidder'
+type Role = 'admin' | 'manager' | 'front_desk' | 'technician'
 
 const ROLE_MODULES: Record<string, string> = {
     admin: 'admin',

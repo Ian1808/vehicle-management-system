@@ -316,6 +316,7 @@ type Props = {
         chassis_number: string
         make_model_year: string
         insurance_panel: string
+        bank_name: string
         intake_cost: number
         market_value: number
         grantFile?: File | null
@@ -342,6 +343,7 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
     const [selectedYear, setSelectedYear] = useState('')
     const [marketVal, setMarketVal] = useState('')
     const [insurancePanel, setInsurancePanel] = useState('')
+    const [bankName, setBankName] = useState('')
     const [intakeCost, setIntakeCost] = useState('')
     const [ocrBusy, setOcrBusy] = useState(false)
     const [ocrStatus, setOcrStatus] = useState('')
@@ -374,6 +376,7 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
         setSelectedYear('')
         setMarketVal('')
         setInsurancePanel('')
+        setBankName('')
         setIntakeCost('')
         setManualOverride(false)
         setOcrFields(null)
@@ -592,6 +595,7 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
             chassis_number: chassis.toUpperCase(),
             make_model_year: makeModelYearStr,
             insurance_panel: insurancePanel,
+            bank_name: bankName.trim(),
             intake_cost: intakeCost ? parseFloat(intakeCost) : 0,
             market_value: marketVal ? parseFloat(marketVal) : 0,
             grantFile,
@@ -855,6 +859,11 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                     <div>
                         <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Insurance Panel</label>
                         <input type="text" placeholder="e.g. Allianz General" value={insurancePanel} onChange={(e) => setInsurancePanel(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                    </div>
+
+                    <div>
+                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Bank</label>
+                        <input type="text" placeholder="e.g. Maybank" value={bankName} onChange={(e) => setBankName(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">

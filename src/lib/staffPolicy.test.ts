@@ -83,6 +83,7 @@ describe('validateNewStaff', () => {
     it('rejects roles outside the staff set', () => {
         expect(isStaffRole('admin')).toBe(true)
         expect(isStaffRole('Admin')).toBe(false)
+        expect(isStaffRole('bidder')).toBe(false)
         expect(isStaffRole('')).toBe(false)
     })
 })
@@ -108,7 +109,7 @@ describe('decideCreateScope', () => {
             if (decision.allowed) continue
             expect(decision.status).toBe(403)
             expect(decision.message).toBe(
-                'Managers can only create front desk, technician or bidder accounts.'
+                'Managers can only create front desk or technician accounts.'
             )
         }
     })

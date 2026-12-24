@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useTheme } from '@/lib/theme'
 import Link from 'next/link'
+import { PUBLIC_SIGNUP_ENABLED } from '@/lib/features'
 
 type Toast = {
     message: string
@@ -165,12 +166,14 @@ export default function LoginPage() {
                     </button>
                 </form>
 
-                <div className={`mt-6 text-center text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    Need a staff account?{' '}
-                    <Link href="/signup" className="text-blue-500 hover:underline font-bold">
-                        Register here
-                    </Link>
-                </div>
+                {PUBLIC_SIGNUP_ENABLED && (
+                    <div className={`mt-6 text-center text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        Need a staff account?{' '}
+                        <Link href="/signup" className="text-blue-500 hover:underline font-bold">
+                            Register here
+                        </Link>
+                    </div>
+                )}
             </div>
         </main>
     )

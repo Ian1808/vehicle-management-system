@@ -21,6 +21,9 @@ import ResponsiveTable from '@/components/ui/ResponsiveTable'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
+import { fileSrc } from '@/lib/fileAccess'
+import { isReleased } from '@/lib/vehicleRules'
+import { fetchVehicleStatus } from '@/services/vehicleService'
 import PhotoEvidenceCell from '@/components/technician/PhotoEvidenceCell'
 
 type Vehicle = {
@@ -499,11 +502,19 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
     }
 
+    // Re-reads the status, because this page can stay open after front desk releases the vehicle.
+    async function assertNotReleased(assignment: VehicleAssignment) {
+        if (!isReleased(await fetchVehicleStatus(assignment.vehicle_id))) return
+        await reloadMyAssignments()
+        throw new Error('This vehicle is Road Ready and can only be viewed.')
+    }
+
     async function handleThirdPartyUpload(assignment: VehicleAssignment, file: File | null) {
         if (!file || !currentUserId) return
         const uploadKey = `3p_${assignment.id}`
         setUploadingKey(uploadKey)
         try {
+            await assertNotReleased(assignment)
             const plate = assignment.vehicles?.plate_number || 'VEHICLE'
             const slug = (specialty || 'work').replace(/[^a-z0-9]+/gi, '_').toLowerCase().replace(/^_+|_+$/g, '') || 'work'
             const watermarkText = `CONFIDENTIAL • ${plate} • ${(specialty || 'THIRD-PARTY').toUpperCase()}`
@@ -544,6 +555,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
             onConfirm: async () => {
                 setConfirmModal(null)
                 try {
+                    await assertNotReleased(assignment)
                     await completeAssignment(assignment.id)
                     showToast('Part marked complete!', 'success')
                     await reloadMyAssignments()
@@ -567,6 +579,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     async function executeRemoveThirdPartyPhoto(assignment: VehicleAssignment, photo: { id: string; file_url: string }) {
         setConfirmModal(null)
         try {
+            await assertNotReleased(assignment)
             const url = new URL(photo.file_url)
             const marker = '/storage/v1/object/public/vehicle-files/'
             const idx = url.pathname.indexOf(marker)
@@ -649,6 +662,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                 {myAssignments.map((a) => {
                                     const done = a.status === 'completed'
+                                    const locked = isReleased(a.vehicles?.status)
                                     const plate = a.vehicles?.plate_number || 'Unknown'
                                     return (
                                         <Card key={a.id} isDark={isDark} className="p-5 flex flex-col justify-between shadow-xl">
@@ -689,9 +703,9 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                                         className={`block w-16 h-16 rounded-lg overflow-hidden border cursor-zoom-in hover:opacity-85 transition-opacity ${isDark ? 'border-slate-700' : 'border-slate-300'}`}
                                                                     >
                                                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                                        <img src={ph.file_url} alt="Work evidence" className="w-full h-full object-cover" />
+                                                                        <img src={fileSrc(ph.file_url)} alt="Work evidence" className="w-full h-full object-cover" />
                                                                     </button>
-                                                                    {!done && (
+                                                                    {!done && !locked && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => requestRemoveThirdPartyPhoto(a, ph)}
@@ -711,53 +725,59 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                     </div>
                                                 ) : (
                                                     <p className={`mb-3 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold uppercase ${isDark ? 'border-amber-800 bg-amber-950/40 text-amber-300' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
-                                                        ⚠ Attach a work photo to enable completion
+                                                        {locked ? 'No work photo was attached' : '⚠ Attach a work photo to enable completion'}
                                                     </p>
                                                 )}
                                             </div>
-                                            <div className="flex flex-wrap gap-2">
-                                                <label
-                                                    htmlFor={`3p-upload-${a.id}`}
-                                                    className={`flex-1 text-center px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark
-                                                        ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
-                                                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                                                        }`}
-                                                >
-                                                    {uploadingKey === `3p_${a.id}` ? 'Uploading…' : done ? '➕ Add Photo' : '📁 Upload Photo'}
-                                                </label>
-                                                <label
-                                                    htmlFor={`3p-camera-${a.id}`}
-                                                    className={`flex-1 text-center px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark
-                                                        ? 'bg-blue-950 hover:bg-blue-900 text-blue-300 border-blue-800'
-                                                        : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200'
-                                                        }`}
-                                                >
-                                                    📷 Take Photo
-                                                </label>
-                                                <input id={`3p-upload-${a.id}`} type="file" accept="image/*" className="hidden" onChange={(e) => handleThirdPartyUpload(a, e.target.files?.[0] || null)} />
-                                                <input id={`3p-camera-${a.id}`} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleThirdPartyUpload(a, e.target.files?.[0] || null)} />
-                                                {!done && (
-                                                    <button
-                                                        onClick={() => requestMarkAssignmentComplete(a)}
-                                                        disabled={(assignmentPhotos[a.id] || []).length === 0}
-                                                        title={(assignmentPhotos[a.id] || []).length === 0 ? 'Upload at least one work photo first' : 'Mark your part complete'}
-                                                        className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition-colors ${(assignmentPhotos[a.id] || []).length > 0
-                                                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
-                                                            : isDark ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
+                                            {locked ? (
+                                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                                    🔒 Vehicle is Road Ready — view only.
+                                                </p>
+                                            ) : (
+                                                <div className="flex flex-wrap gap-2">
+                                                    <label
+                                                        htmlFor={`3p-upload-${a.id}`}
+                                                        className={`flex-1 text-center px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark
+                                                            ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
+                                                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                                            }`}
                                                     >
-                                                        ✓ Mark Part Complete
-                                                    </button>
-                                                )}
-                                                {done ? (
-                                                    <p className={`w-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                                                        Completed — photos are locked. You can still add more evidence.
-                                                    </p>
-                                                ) : (
-                                                    <p className={`w-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                                                        Pending — upload or remove photos freely, then mark part complete.
-                                                    </p>
-                                                )}
-                                            </div>
+                                                        {uploadingKey === `3p_${a.id}` ? 'Uploading…' : done ? '➕ Add Photo' : '📁 Upload Photo'}
+                                                    </label>
+                                                    <label
+                                                        htmlFor={`3p-camera-${a.id}`}
+                                                        className={`flex-1 text-center px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark
+                                                            ? 'bg-blue-950 hover:bg-blue-900 text-blue-300 border-blue-800'
+                                                            : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200'
+                                                            }`}
+                                                    >
+                                                        📷 Take Photo
+                                                    </label>
+                                                    <input id={`3p-upload-${a.id}`} type="file" accept="image/*" className="hidden" onChange={(e) => handleThirdPartyUpload(a, e.target.files?.[0] || null)} />
+                                                    <input id={`3p-camera-${a.id}`} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleThirdPartyUpload(a, e.target.files?.[0] || null)} />
+                                                    {!done && (
+                                                        <button
+                                                            onClick={() => requestMarkAssignmentComplete(a)}
+                                                            disabled={(assignmentPhotos[a.id] || []).length === 0}
+                                                            title={(assignmentPhotos[a.id] || []).length === 0 ? 'Upload at least one work photo first' : 'Mark your part complete'}
+                                                            className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition-colors ${(assignmentPhotos[a.id] || []).length > 0
+                                                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
+                                                                : isDark ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
+                                                        >
+                                                            ✓ Mark Part Complete
+                                                        </button>
+                                                    )}
+                                                    {done ? (
+                                                        <p className={`w-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                                                            Completed — photos are locked. You can still add more evidence.
+                                                        </p>
+                                                    ) : (
+                                                        <p className={`w-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                                                            Pending — upload or remove photos freely, then mark part complete.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
                                         </Card>
                                     )
                                 })}
