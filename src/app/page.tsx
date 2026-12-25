@@ -130,8 +130,10 @@ export default function MainDashboard() {
     }, [])
 
     function selectTab(next: string) {
-        setTab(next)
         const url = new URL(window.location.href)
+        // A vehicle left open belongs to the tab being left.
+        if (next !== tab) url.searchParams.delete('vehicle')
+        setTab(next)
         url.searchParams.set('tab', next)
         window.history.replaceState(null, '', url.pathname + url.search)
     }
