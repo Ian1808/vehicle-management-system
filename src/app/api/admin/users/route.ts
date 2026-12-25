@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
+import { getSessionCaller } from '@/lib/apiAuth'
+import { isAuditLogMissing } from '@/lib/auditActor'
 import { decideCreateScope, decideDelete, isUsernameTakenConflict, validateNewStaff } from '@/lib/staffPolicy'
 
 // Staff account creation / removal.
@@ -21,11 +21,15 @@ import { decideCreateScope, decideDelete, isUsernameTakenConflict, validateNewSt
 // Authorization rules live in src/lib/staffPolicy.ts (pure, unit-tested); this
 // route only moves data. The service-role key never reaches the browser.
 
-function serviceClient() {
+/** `headers` name the person behind the change in the activity log. */
+function serviceClient(headers: Record<string, string> = {}) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
     if (!url || !serviceKey) return null
-    return createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    return createClient(url, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers },
+    })
 }
 
 /**
@@ -34,29 +38,12 @@ function serviceClient() {
  * - `profile === null` -> session exists but the profile row is missing
  */
 async function callerProfile() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-    if (!url || !anonKey) return { user: null, profile: null }
-
-    const cookieStore = await cookies()
-    const caller = createServerClient(url, anonKey, {
-        cookies: {
-            getAll() {
-                return cookieStore.getAll()
-            },
-            setAll() {
-                // One-shot route — refreshed cookies need not be persisted here.
-            },
-        },
-    })
-
-    const {
-        data: { user },
-    } = await caller.auth.getUser()
-    if (!user) return { user: null, profile: null }
+    const caller = await getSessionCaller()
+    if (!caller) return { user: null, profile: null, headers: {} }
+    const { user, headers } = caller
 
     const admin = serviceClient()
-    if (!admin) return { user, profile: null }
+    if (!admin) return { user, profile: null, headers }
 
     const { data: profile } = await admin
         .from('users')
@@ -64,7 +51,7 @@ async function callerProfile() {
         .eq('id', user.id)
         .maybeSingle()
 
-    return { user, profile }
+    return { user, profile, headers }
 }
 
 function json(status: number, payload: Record<string, unknown>) {
@@ -82,11 +69,6 @@ async function findEmailOwner(admin: NonNullable<ReturnType<typeof serviceClient
 }
 
 export async function POST(req: NextRequest) {
-    const admin = serviceClient()
-    if (!admin) {
-        return json(503, { error: 'no_key', message: 'SUPABASE_SERVICE_ROLE_KEY is not configured.' })
-    }
-
     let body: Record<string, unknown>
     try {
         body = await req.json()
@@ -94,7 +76,11 @@ export async function POST(req: NextRequest) {
         return json(400, { message: 'Invalid JSON body.' })
     }
 
-    const { user: caller, profile } = await callerProfile()
+    const { user: caller, profile, headers } = await callerProfile()
+    const admin = serviceClient(headers)
+    if (!admin) {
+        return json(503, { error: 'no_key', message: 'SUPABASE_SERVICE_ROLE_KEY is not configured.' })
+    }
     if (!caller) return json(401, { message: 'You must be signed in.' })
     if (!profile) return json(403, { message: 'Your account has no profile row yet.' })
 
@@ -226,11 +212,6 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-    const admin = serviceClient()
-    if (!admin) {
-        return json(503, { error: 'no_key', message: 'SUPABASE_SERVICE_ROLE_KEY is not configured.' })
-    }
-
     let userId = ''
     try {
         const body = await req.json()
@@ -240,7 +221,11 @@ export async function DELETE(req: NextRequest) {
     }
     if (!userId) return json(400, { message: 'userId is required.' })
 
-    const { user: caller, profile } = await callerProfile()
+    const { user: caller, profile, headers } = await callerProfile()
+    const admin = serviceClient(headers)
+    if (!admin) {
+        return json(503, { error: 'no_key', message: 'SUPABASE_SERVICE_ROLE_KEY is not configured.' })
+    }
     if (!caller) return json(401, { message: 'You must be signed in.' })
     if (!profile) return json(403, { message: 'Your account has no profile row yet.' })
 
@@ -256,6 +241,15 @@ export async function DELETE(req: NextRequest) {
     )
     if (!decision.allowed) {
         return json(decision.status, { message: decision.message })
+    }
+
+    const { error: auditErr } = await admin.rpc('audit_server_action', {
+        p_action: 'remove_account',
+        p_target: userId,
+    })
+    if (auditErr && !isAuditLogMissing(auditErr)) {
+        console.error('[admin/users] activity log failed', { userId, message: auditErr.message })
+        return json(500, { message: 'Could not record this in the activity log, so nothing was removed.' })
     }
 
     // Remove the auth user first so the email can be reused immediately; the

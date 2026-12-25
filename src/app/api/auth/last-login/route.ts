@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { getSessionUser, unauthorizedResponse } from '@/lib/apiAuth'
+import { getSessionCaller, unauthorizedResponse } from '@/lib/apiAuth'
 
 // Stamps users.last_login for the signed-in caller.
 //
@@ -18,10 +18,14 @@ export async function POST(_req: NextRequest) {
 
     // Bind the stamp to an authenticated session: without this, any caller could
     // reset another account's last_login by posting an arbitrary id.
-    const user = await getSessionUser()
-    if (!user) return unauthorizedResponse()
+    const caller = await getSessionCaller()
+    if (!caller) return unauthorizedResponse()
+    const { user, headers } = caller
 
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    const admin = createClient(url, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers },
+    })
     const stamp = new Date().toISOString()
 
     const { error: updateErr } = await admin.from('users').update({ last_login: stamp }).eq('id', user.id)

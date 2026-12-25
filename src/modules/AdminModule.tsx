@@ -12,6 +12,7 @@ import Toast from '@/components/ui/Toast'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PreviewModal from '@/components/ui/PreviewModal'
 import Card from '@/components/ui/Card'
+import ActivityLog from '@/components/admin/ActivityLog'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import { filterVehicles } from '@/lib/vehicleSearch'
@@ -123,6 +124,7 @@ const TABS = [
     { key: 'banks', icon: 'bank', short: 'Banks', title: 'Banks & Insurance' },
     { key: 'scanlogs', icon: 'search', short: 'Scan Logs', title: 'OCR Scan Scores' },
     { key: 'trash', icon: 'trash', short: 'Trash', title: 'Trash / Recovery' },
+    { key: 'activity', icon: 'clock', short: 'Activity', title: 'Activity Log' },
 ] as const
 
 // The Admin page is admin work only. To preview another module (manager,
@@ -142,7 +144,7 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 export default function AdminModule() {
-    const [activeTab, setActiveTab] = useState<'overview' | 'vehicles' | 'users' | 'companies' | 'banks' | 'scanlogs' | 'trash'>('overview')
+    const [activeTab, setActiveTab] = useState<'overview' | 'vehicles' | 'users' | 'companies' | 'banks' | 'scanlogs' | 'trash' | 'activity'>('overview')
     // Customizable sections: reorder + hide, persisted to localStorage.
     const [sectionOrder, setSectionOrder] = useState<string[]>(() => TABS.map(t => t.key))
     const [hiddenSections, setHiddenSections] = useState<string[]>([])
@@ -156,7 +158,9 @@ export default function AdminModule() {
             const parsed = JSON.parse(saved)
             const validKeys = TABS.map(t => t.key)
             if (Array.isArray(parsed.order)) {
-                const order = parsed.order.filter((k: string) => (validKeys as string[]).includes(k))
+                const saved = parsed.order.filter((k: string) => (validKeys as string[]).includes(k))
+                // Sections added since the layout was saved go at the end.
+                const order = saved.length ? [...saved, ...validKeys.filter(k => !saved.includes(k))] : []
                 // Hydrating from localStorage can only happen after mount; the
                 // server render has no access to it, so this is not derivable state.
                 // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -1030,7 +1034,7 @@ export default function AdminModule() {
 
     // Impersonation: "Log in as this user" from the Users section.
     // The admin's current session is backed up first, then a server-minted
-    // magic-link token swaps this browser onto the target user's session.
+    // session swaps this browser onto the target user's account.
     // The fixed "Viewing as …" banner in the app shell offers one-click restore.
     async function handleImpersonateUser(u: UserProfile) {
         try {
@@ -1052,12 +1056,15 @@ export default function AdminModule() {
                 body: JSON.stringify({ user_id: u.id }),
             })
             const json = await res.json().catch(() => ({ message: 'Invalid server response' }))
-            if (!res.ok || !json?.token_hash) {
+            if (!res.ok || !json?.access_token) {
                 setToast({ message: json?.message || 'Impersonation failed.', type: 'error' })
                 return
             }
 
-            const { error } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: json.token_hash })
+            const { error } = await supabase.auth.setSession({
+                access_token: json.access_token,
+                refresh_token: json.refresh_token,
+            })
             if (error) {
                 setToast({ message: error.message, type: 'error' })
                 return
@@ -2140,6 +2147,8 @@ export default function AdminModule() {
                         </p>
                     </div>
                 )}
+
+                {activeTab === 'activity' && <ActivityLog isDark={isDark} users={users} companies={companies} />}
 
                 {/* TAB 5: TRASH / RECOVERY */}
                 {activeTab === 'trash' && (
