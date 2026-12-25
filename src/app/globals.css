@@ -12,13 +12,13 @@
 }
 
 :root {
-  --background: #f5f3fb;
+  --background: #f4f6f8;
   --foreground: #18181b;
   color-scheme: light;
 }
 
 :root.dark {
-  --background: #17141f;
+  --background: #11161d;
   --foreground: #f4f4f5;
   color-scheme: dark;
 }
@@ -32,17 +32,17 @@
 
 /* The brand accent. Repair stages have their own colours in src/lib/stageColors.ts. */
 @theme {
-  --color-brand-50: #f4f1fe;
-  --color-brand-100: #ece7fb;
-  --color-brand-200: #d9cff7;
-  --color-brand-300: #c3b3f5;
-  --color-brand-400: #a58df0;
-  --color-brand-500: #6d3fe0;
-  --color-brand-600: #5b2bd6;
-  --color-brand-700: #4a1fb8;
-  --color-brand-800: #3d1f8f;
-  --color-brand-900: #2f1a6b;
-  --color-brand-950: #221449;
+  --color-brand-50: #f0f4f8;
+  --color-brand-100: #e0e9f1;
+  --color-brand-200: #c4d4e3;
+  --color-brand-300: #a3bbd2;
+  --color-brand-400: #7d9dbd;
+  --color-brand-500: #2f6090;
+  --color-brand-600: #1f4a75;
+  --color-brand-700: #193c60;
+  --color-brand-800: #16324f;
+  --color-brand-900: #12283f;
+  --color-brand-950: #0e1f32;
 }
 
 body {

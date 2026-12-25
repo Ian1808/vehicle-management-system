@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Workshop vehicle management — intake, repairs, technician work, and company oversight.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#221449',
-    theme_color: '#221449',
+    background_color: '#0e1f32',
+    theme_color: '#0e1f32',
     orientation: 'portrait',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
