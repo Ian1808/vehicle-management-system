@@ -22,7 +22,6 @@ export function useIdleTimeout(supabase: SupabaseClient, enabled: boolean, onExp
         if (!enabled) return
         let minutes: number | null = null
         let done = false
-        let written = 0
 
         const check = () => {
             if (done) return
@@ -34,12 +33,11 @@ export function useIdleTimeout(supabase: SupabaseClient, enabled: boolean, onExp
             }
         }
         const onActivity = () => {
-            if (Date.now() - written < WRITE_EVERY_MS) return
+            if (Math.abs(Date.now() - (readLastActivity() ?? 0)) < WRITE_EVERY_MS) return
             // Checked first: moving the mouse after a computer wakes up must not revive an expired session.
             check()
             if (done) return
-            written = Date.now()
-            markActivity(written)
+            markActivity()
             setSecondsLeft(null)
         }
         const refresh = async () => {
