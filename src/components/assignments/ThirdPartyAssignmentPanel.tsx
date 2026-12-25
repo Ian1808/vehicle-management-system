@@ -34,7 +34,7 @@ type Props = {
     companyId?: string | null
     isAdmin?: boolean
     readOnly?: boolean
-    /** Vehicle is Road Ready: nothing here can change. */
+    /** Vehicle is Road Ready or Scrapped: nothing here can change. */
     released?: boolean
     /** Completed vehicle at front desk: only unfinished jobs can be settled. */
     finalCheck?: boolean
@@ -297,7 +297,7 @@ export default function ThirdPartyAssignmentPanel({ isDark, vehicleId, vehiclePl
                     )}
 
                     {readOnly ? (
-                        <p className={`text-xs font-medium ${labelClass}`}>{released ? 'View only — this vehicle is Road Ready.' : 'View-only — enable Edit Details to manage assignments.'}</p>
+                        <p className={`text-xs font-medium ${labelClass}`}>{released ? 'View only. This vehicle is finished.' : 'View-only — enable Edit Details to manage assignments.'}</p>
                     ) : finalCheck ? (
                         <p className={`text-xs font-medium ${labelClass}`}>This vehicle is completed. Finished jobs are locked; unfinished jobs must be completed or removed before Road Ready.</p>
                     ) : (

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { addWatermarkToFile } from '@/utils/watermark'
 import { errorMessage } from '@/lib/errors'
-import { fetchActiveVehicles, fetchVehicleMedia, insertVehicle, updateVehicleStatus, deleteDocumentRecord } from '@/services/vehicleService'
+import { fetchActiveVehicles, fetchVehicleMedia, fetchVehicleStatus, insertVehicle, updateVehicleStatus, deleteDocumentRecord } from '@/services/vehicleService'
 import { useTheme } from '@/lib/theme'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { uniqueFileSuffix } from '@/lib/uploadUtils'
@@ -24,10 +24,14 @@ import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
-import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError } from '@/lib/vehicleRules'
+import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError, viewOnlyMessage } from '@/lib/vehicleRules'
 import { fetchAssignmentsForVehicle } from '@/services/assignmentService'
-import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
+import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, ALL_STATUSES, SCRAPPED, STATUS_LABELS, type VehicleFilters } from '@/lib/vehicleFilters'
 import Icon from '@/components/ui/Icon'
+import BerDetailsPanel from '@/components/forms/BerDetailsPanel'
+import { fetchBerDetails } from '@/services/berDetailsService'
+import { canEditClaim, canEditInspection, canEditScrapPapers, inspectionWarning } from '@/lib/berDetails'
+import { countIntakeDocuments, documentLabel, INSPECTION_CERTIFICATE, INTAKE_DOCUMENTS, SCRAP_DOCUMENTS, TRANSFER_FORM } from '@/lib/documentCategories'
 
 type Vehicle = {
   id: string
@@ -62,13 +66,7 @@ type ConfirmState = {
 type PreviewState = { items: { url: string; title: string }[]; index: number } | null
 type CostField = 'intake_cost' | 'market_value' | 'repair_cost'
 
-const DOCUMENT_CATEGORIES = ['grant', 'jpj', 'insurance', 'ber'] as const
-
-const STATUS_STEPS = STATUS_ORDER.map((key) => ({ key, label: STATUS_LABELS[key] }))
-
-function documentLabel(category: string): string {
-  return category === 'grant' ? 'Vehicle Grant (VOC)' : category === 'jpj' ? 'JPJ Inspection' : category === 'insurance' ? 'Insurance' : 'BER Form'
-}
+const STATUS_STEPS = ALL_STATUSES.map((key) => ({ key, label: STATUS_LABELS[key] }))
 
 export default function FrontDeskModule({ embedded = false, detailOnly = false, initialVehicleId = null, onExit }: {
   embedded?: boolean
@@ -97,7 +95,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const [toast, setToast] = useState<ToastState>(null)
   const [confirmModal, setConfirmModal] = useState<ConfirmState>(null)
   const [previewMedia, setPreviewMedia] = useState<PreviewState>(null)
-  const [detailTab, setDetailTab] = useState<'overview' | 'documents' | 'photos' | 'workshop'>('overview')
+  const [detailTab, setDetailTab] = useState<'overview' | 'claim' | 'documents' | 'photos' | 'workshop' | 'inspection' | 'transfer' | 'scrap'>('overview')
   // Cost edits (intake / market / repair) open a modal popup, then a confirm modal before saving.
   const [costEdit, setCostEdit] = useState<{ field: CostField; label: string; value: string } | null>(null)
   const [pendingCostSave, setPendingCostSave] = useState<{ field: CostField; label: string; amount: number } | null>(null)
@@ -346,13 +344,14 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
 
       const { data: publicURLData } = supabase.storage.from('vehicle-files').getPublicUrl(uploadData.path)
 
-      await supabase.from('vehicle_media').insert([{
+      const { error: recordError } = await supabase.from('vehicle_media').insert([{
         vehicle_id: selectedVehicle.id,
         media_type: 'document',
         category: category,
         file_url: publicURLData.publicUrl,
         uploaded_by: currentUserId,
       }])
+      if (recordError) throw recordError
 
       showToast('Document stored successfully!', 'success')
       const updatedMedia = await fetchVehicleMedia(selectedVehicle.id)
@@ -403,10 +402,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
 
   async function handleSendToWorkshop() {
     if (!selectedVehicle) return
-    const docCount = mediaItems.filter(m => m.media_type === 'document').length
+    const docCount = countIntakeDocuments(mediaItems)
     setConfirmModal({
       title: 'Proceed to Workshop',
-      message: `Send vehicle ${selectedVehicle.plate_number} to the workshop for its before repair photos? Documents on file: ${docCount}/4.`,
+      message: `Send vehicle ${selectedVehicle.plate_number} to the workshop for its before repair photos? Documents on file: ${docCount}/${INTAKE_DOCUMENTS.length}.`,
       confirmText: 'Proceed',
       confirmVariant: 'success',
       onConfirm: async () => {
@@ -424,26 +423,33 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     })
   }
 
-  // Front desk does the final check, so unfinished third-party jobs stop the release.
-  async function hasPendingJobs(vehicleId: string): Promise<boolean> {
+  // Front desk does the final check, so unfinished third-party jobs stop the vehicle from being closed.
+  async function hasPendingJobs(vehicleId: string, target = 'Road Ready'): Promise<boolean> {
     const pending = pendingJobs(await fetchAssignmentsForVehicle(vehicleId))
     if (pending.length === 0) return false
-    showToast(pendingJobsMessage(pending.length), 'error')
+    showToast(pendingJobsMessage(pending.length, target), 'error')
     setDetailTab('workshop')
     return true
   }
 
   async function handleMarkRoadReady() {
     if (!selectedVehicle) return
+    let warning: string | null = null
     try {
       if (await hasPendingJobs(selectedVehicle.id)) return
     } catch (err) {
       showToast(errorMessage(err, 'Could not check third-party jobs. Please try again.'), 'error')
       return
     }
+    try {
+      warning = inspectionWarning(await fetchBerDetails(selectedVehicle.id))
+    } catch {
+      // A warning only, so a failed lookup must not stop the release.
+      warning = 'The inspection result could not be checked.'
+    }
     setConfirmModal({
       title: 'Mark Road Ready',
-      message: `Release vehicle ${selectedVehicle.plate_number} for customer hand-over? After this the vehicle can only be viewed.`,
+      message: `${warning ? `${warning} ` : ''}Release vehicle ${selectedVehicle.plate_number} for customer hand-over? After this the vehicle can only be viewed.`,
       confirmText: 'Mark Road Ready',
       confirmVariant: 'success',
       onConfirm: async () => {
@@ -455,6 +461,33 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
           showToast(`${selectedVehicle.plate_number} marked Road Ready — ready for hand-over.`, 'success')
           const list = await fetchActiveVehicles(userRole === 'admin' ? null : userCompanyId)
           setVehicles(list)
+        } catch (err) {
+          showToast(errorMessage(err, 'Failed to update status'), 'error')
+        }
+      }
+    })
+  }
+
+  function requestMarkScrapped() {
+    if (!selectedVehicle) return
+    const vehicle = selectedVehicle
+    setConfirmModal({
+      title: 'Mark as Scrapped',
+      message: `Mark vehicle ${vehicle.plate_number} as Scrapped? Its details can then only be viewed, but you can still upload its scrap papers. Only an administrator can reopen it.`,
+      confirmText: 'Mark as Scrapped',
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        setConfirmModal(null)
+        try {
+          if (await hasPendingJobs(vehicle.id, STATUS_LABELS[SCRAPPED])) return
+          // Re-read the stage, because this page can stay open after someone else moves the vehicle.
+          const current = await fetchVehicleStatus(vehicle.id)
+          if (isReleased(current)) throw new Error(viewOnlyMessage(current))
+          await updateVehicleStatus(vehicle.id, SCRAPPED)
+          setSelectedVehicle({ ...vehicle, status: SCRAPPED })
+          setDetailTab('scrap')
+          showToast(`${vehicle.plate_number} marked as Scrapped. Upload its papers here.`, 'success')
+          setVehicles(await fetchActiveVehicles(userRole === 'admin' ? null : userCompanyId))
         } catch (err) {
           showToast(errorMessage(err, 'Failed to update status'), 'error')
         }
@@ -611,8 +644,8 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   // Manager & admin detail view: read-only by default; "Edit Details" unlocks a staged edit session.
   // Front desk: editable while the job is open, locked once the vehicle is completed / road ready.
   const restrictedRole = userRole === 'manager' || userRole === 'admin'
-  const archivedStatus = selectedVehicle?.status === 'completed' || selectedVehicle?.status === 'road_ready'
-  // Road Ready is view-only for every role here; only the Admin Hub can reopen it.
+  const archivedStatus = selectedVehicle?.status === 'completed' || isReleased(selectedVehicle?.status)
+  // Road Ready and Scrapped are view-only for every role here; only the Admin Hub can reopen it.
   const released = isReleased(selectedVehicle?.status)
   const editing = restrictedRole && editMode && !released
   const canEditCore = restrictedRole ? editing : !archivedStatus
@@ -642,10 +675,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   async function handleSaveChanges() {
     setShowSaveDiscard(false)
     try {
-      // Releasing the vehicle: apply job changes first, then stop if any are unfinished.
-      if (stagedStatusChange === 'road_ready' && selectedVehicle) {
+      // Closing the vehicle: apply job changes first, then stop if any are unfinished.
+      if (stagedStatusChange && isReleased(stagedStatusChange) && selectedVehicle) {
         await commitAssignmentsRef.current?.()
-        if (await hasPendingJobs(selectedVehicle.id)) return
+        if (await hasPendingJobs(selectedVehicle.id, STATUS_LABELS[stagedStatusChange])) return
       }
       // Costs
       const costEntries = Object.entries(stagedCosts)
@@ -690,7 +723,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     showToast('Changes discarded.', 'success')
   }
 
-  const docCount = mediaItems.filter(m => m.media_type === 'document').length
+  const docCount = countIntakeDocuments(mediaItems)
   const beforePhotos = mediaItems.filter(m => m.media_type === 'photo_before')
   const afterPhotos = mediaItems.filter(m => m.media_type === 'photo_after')
   const photoCount = beforePhotos.length + repairingPhotos.length + afterPhotos.length + additionalPhotos.length
@@ -703,6 +736,41 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const activePhotoGroup = visiblePhotoGroups.some(g => g.key === photoGroup) ? photoGroup : (visiblePhotoGroups[0]?.key ?? 'before')
   const activeExtraGroup: ExtraPhotoGroup | null = activePhotoGroup === 'repairing' || activePhotoGroup === 'additional' ? activePhotoGroup : null
   const activeExtraPhotos = activeExtraGroup === 'repairing' ? repairingPhotos : additionalPhotos
+
+  function renderDocumentCard(vehicle: Vehicle, cat: string, canEdit: boolean) {
+    const doc = mediaItems.find(m => m.media_type === 'document' && m.category === cat)
+    return (
+      <div key={cat} className={`border rounded-xl p-5 flex flex-col justify-between ${innerCard}`}>
+        <div>
+          <p className={`text-[13px] font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{documentLabel(cat)}</p>
+          <p className={`text-[13px] font-medium mb-5 ${doc ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500'}`}>{doc ? 'Verified & Stored' : 'Pending Upload'}</p>
+          {editing && pendingDocOps.some(o => o.type === 'remove' && o.category === cat) && (
+            <p className="-mt-4 mb-3 text-xs font-semibold text-rose-700 dark:text-rose-400">● Will be removed on save</p>
+          )}
+          {editing && pendingDocOps.some(o => o.type === 'upload' && o.category === cat) && (
+            <p className="-mt-4 mb-3 text-xs font-semibold text-brand-700 dark:text-brand-400">● Queued — upload on save</p>
+          )}
+        </div>
+        {doc ? (
+          <div className="flex gap-2">
+            <button onClick={() => setPreviewMedia({ items: [{ url: doc.file_url, title: `${vehicle.plate_number} - ${documentLabel(cat)}` }], index: 0 })} className={`${canEdit ? 'w-1/2' : 'w-full'} py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-brand-950 text-brand-300 hover:bg-brand-900 border-brand-800' : 'bg-brand-50 text-brand-700 hover:bg-brand-100 border-brand-200'}`}>View</button>
+            {canEdit && (
+              <button onClick={() => requestDeleteDocument(cat)} className={`w-1/2 py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 text-rose-300 hover:bg-rose-900 border-rose-900' : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border-rose-200'}`}>Remove</button>
+            )}
+          </div>
+        ) : (
+          canEdit && (
+            <div>
+              <label htmlFor={`file-${cat}`} className="w-full block text-center bg-brand-600 hover:bg-brand-500 text-white py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer">
+                {uploadingCategory === cat ? 'Uploading…' : 'Upload File'}
+              </label>
+              <input id={`file-${cat}`} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => handleFileSelect(e, cat)} />
+            </div>
+          )
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}bg-background text-foreground`}>
@@ -821,15 +889,18 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 <p className="mb-0.5 text-sm font-semibold">Next step</p>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-[15px] text-zinc-700 dark:text-zinc-300">
-                    {selectedVehicle.status === 'intake' && `Complete the mandatory documents (${docCount}/4 on file) before sending the vehicle to the workshop.`}
+                    {selectedVehicle.status === 'intake' && `Complete the mandatory documents (${docCount}/${INTAKE_DOCUMENTS.length} on file) before sending the vehicle to the workshop.`}
                     {selectedVehicle.status === 'pending_before_photos' && `Waiting for the technician to take the before repair photos (${beforePhotos.length}/8 done).`}
                     {selectedVehicle.status === 'in_repair' && 'The vehicle is being repaired. The after repair photos come next.'}
                     {selectedVehicle.status === 'pending_after_photos' && `Waiting for the technician to take the after repair photos (${afterPhotos.length}/8 done).`}
                     {selectedVehicle.status === 'completed' && (restrictedRole
                       ? 'Repair complete — all photo evidence and documents are archived.'
-                      : 'Repair complete — all photo evidence and documents are archived. Press “Mark as Road Ready” to confirm vehicle is ready.')}
+                      : 'Repair complete. Fill in the Inspection tab, then press “Mark as Road Ready” to confirm the vehicle is ready.')}
                     {selectedVehicle.status === 'road_ready' && 'Vehicle is Road Ready. It can only be viewed.'}
-                    {!['intake', 'pending_before_photos', 'in_repair', 'pending_after_photos', 'completed', 'road_ready'].includes(selectedVehicle.status) && 'Managing this vehicle.'}
+                    {selectedVehicle.status === SCRAPPED && (restrictedRole
+                      ? 'Vehicle is Scrapped. It can only be viewed.'
+                      : 'Vehicle is Scrapped. Upload the JPJ form and the certificate of destruction in the Scrap tab.')}
+                    {!ALL_STATUSES.some((key) => key === selectedVehicle.status) && 'Managing this vehicle.'}
                   </p>
                   {!restrictedRole && selectedVehicle.status === 'completed' && (
                     <button
@@ -903,9 +974,13 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
               <div className="no-scrollbar mt-7 flex gap-6 overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
                 {([
                   { key: 'overview' as const, label: 'Overview', count: 0 },
+                  { key: 'claim' as const, label: 'Claim', count: 0 },
                   { key: 'documents' as const, label: 'Documents', count: docCount },
                   { key: 'photos' as const, label: 'Photos', count: photoCount },
                   { key: 'workshop' as const, label: 'Workshop', count: 0 },
+                  { key: 'inspection' as const, label: 'Inspection', count: 0 },
+                  { key: 'transfer' as const, label: 'Transfer', count: 0 },
+                  ...(selectedVehicle.status === SCRAPPED ? [{ key: 'scrap' as const, label: 'Scrap', count: 0 }] : []),
                 ]).map(tab => (
                   <button
                     key={tab.key}
@@ -960,7 +1035,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                       { label: 'Insurance panel', value: selectedVehicle.insurance_panel },
                       { label: 'Bank', value: selectedVehicle.bank_name },
                       { label: 'Chassis number (VIN)', value: selectedVehicle.chassis_number },
-                      { label: 'Documents', value: `${docCount} of 4 on file` },
+                      { label: 'Documents', value: `${docCount} of ${INTAKE_DOCUMENTS.length} on file` },
                     ].map((fact) => (
                       <div key={fact.label} className="flex min-h-14 items-center justify-between gap-3 border-b border-zinc-200 py-2 last:border-0 dark:border-zinc-800">
                         <dt className="text-[15px] text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
@@ -969,6 +1044,18 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                     ))}
                   </dl>
                   </div>
+                  {!restrictedRole && !released && (
+                    <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-zinc-200 pt-5 sm:flex-row sm:items-center dark:border-zinc-800">
+                      <p className="text-[15px] text-zinc-600 dark:text-zinc-400">If this vehicle will not be repaired, close it as Scrapped.</p>
+                      <button
+                        type="button"
+                        onClick={requestMarkScrapped}
+                        className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-rose-300 px-4 text-[15px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950"
+                      >
+                        Mark as Scrapped
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -977,40 +1064,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 <div className="pt-6">
                   <h3 className={`text-sm font-semibold mb-4 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Mandatory Document Management</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {DOCUMENT_CATEGORIES.map((cat) => {
-                      const doc = mediaItems.find(m => m.media_type === 'document' && m.category === cat)
-                      return (
-                        <div key={cat} className={`border rounded-xl p-5 flex flex-col justify-between ${innerCard}`}>
-                          <div>
-                            <p className={`text-[13px] font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{documentLabel(cat)}</p>
-                            <p className={`text-[13px] font-medium mb-5 ${doc ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500'}`}>{doc ? 'Verified & Stored' : 'Pending Upload'}</p>
-                            {editing && pendingDocOps.some(o => o.type === 'remove' && o.category === cat) && (
-                              <p className="-mt-4 mb-3 text-xs font-semibold text-rose-700 dark:text-rose-400">● Will be removed on save</p>
-                            )}
-                            {editing && pendingDocOps.some(o => o.type === 'upload' && o.category === cat) && (
-                              <p className="-mt-4 mb-3 text-xs font-semibold text-brand-700 dark:text-brand-400">● Queued — upload on save</p>
-                            )}
-                          </div>
-                          {doc ? (
-                            <div className="flex gap-2">
-                              <button onClick={() => setPreviewMedia({ items: [{ url: doc.file_url, title: `${selectedVehicle.plate_number} - ${documentLabel(cat)}` }], index: 0 })} className={`${canEditCore ? 'w-1/2' : 'w-full'} py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-brand-950 text-brand-300 hover:bg-brand-900 border-brand-800' : 'bg-brand-50 text-brand-700 hover:bg-brand-100 border-brand-200'}`}>View</button>
-                              {canEditCore && (
-                                <button onClick={() => requestDeleteDocument(cat)} className={`w-1/2 py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 text-rose-300 hover:bg-rose-900 border-rose-900' : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border-rose-200'}`}>Remove</button>
-                              )}
-                            </div>
-                          ) : (
-                            canEditCore && (
-                              <div>
-                                <label htmlFor={`file-${cat}`} className="w-full block text-center bg-brand-600 hover:bg-brand-500 text-white py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer">
-                                  {uploadingCategory === cat ? 'Uploading…' : 'Upload File'}
-                                </label>
-                                <input id={`file-${cat}`} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => handleFileSelect(e, cat)} />
-                              </div>
-                            )
-                          )}
-                        </div>
-                      )
-                    })}
+                    {INTAKE_DOCUMENTS.map((cat) => renderDocumentCard(selectedVehicle, cat, canEditCore))}
                   </div>
                 </div>
               )}
@@ -1101,6 +1155,32 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                       )}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* --- Claim, Inspection and Transfer tabs --- */}
+              <BerDetailsPanel
+                key={`ber-${selectedVehicle.id}`}
+                vehicleId={selectedVehicle.id}
+                status={selectedVehicle.status}
+                role={userRole}
+                userId={currentUserId}
+                section={detailTab === 'claim' || detailTab === 'inspection' || detailTab === 'transfer' ? detailTab : null}
+                showToast={showToast}
+                attachment={detailTab === 'inspection'
+                  ? renderDocumentCard(selectedVehicle, INSPECTION_CERTIFICATE, restrictedRole ? editing : canEditInspection(userRole, selectedVehicle.status))
+                  : detailTab === 'transfer'
+                    ? renderDocumentCard(selectedVehicle, TRANSFER_FORM, restrictedRole ? editing : canEditClaim(userRole, selectedVehicle.status))
+                    : null}
+              />
+
+              {/* --- Scrap tab --- */}
+              {detailTab === 'scrap' && selectedVehicle.status === SCRAPPED && (
+                <div className="pt-6">
+                  <h3 className="mb-4 text-lg font-semibold">Scrap papers</h3>
+                  <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
+                    {SCRAP_DOCUMENTS.map((cat) => renderDocumentCard(selectedVehicle, cat, canEditScrapPapers(userRole, selectedVehicle.status)))}
+                  </div>
                 </div>
               )}
 

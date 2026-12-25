@@ -1,5 +1,7 @@
 "use client"
 
+import BerDetailsPanel from '@/components/forms/BerDetailsPanel'
+import { documentLabel, INSPECTION_CERTIFICATE, INTAKE_DOCUMENTS, SCRAP_DOCUMENTS, TRANSFER_FORM } from '@/lib/documentCategories'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { addWatermarkToFile } from '@/utils/watermark'
@@ -29,7 +31,7 @@ import { getPhotoStageRules } from '@/lib/photoStages'
 import { EXTRA_GROUP_LABELS, extraPhotoGroup, extraPhotoLabel, type ExtraPhotoGroup } from '@/lib/extraPhotos'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { ROLE_OPTIONS } from '@/lib/roles'
-import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
+import { isReleased, statusSaveError, vehicleSaveError } from '@/lib/vehicleRules'
 import VehicleGallery from '@/components/ui/VehicleGallery'
 import CountBars from '@/components/ui/CountBars'
 import Icon from '@/components/ui/Icon'
@@ -127,11 +129,7 @@ const TABS = [
 // front desk, technician, …) use "👁 Log in as" in the Staff section instead.
 const ROLE_FILTERS = ['all', 'admin', 'manager', 'front_desk', 'technician'] as const
 
-const DOCUMENT_CATEGORIES = ['grant', 'jpj', 'insurance', 'ber'] as const
-
-function adminDocumentLabel(category: string): string {
-    return category === 'grant' ? 'Vehicle Grant (VOC)' : category === 'jpj' ? 'JPJ Inspection' : category === 'insurance' ? 'Insurance' : 'BER Form'
-}
+const DOCUMENT_CATEGORIES = [...INTAKE_DOCUMENTS, INSPECTION_CERTIFICATE, TRANSFER_FORM]
 
 const STATUS_LABELS: Record<string, string> = {
     intake: 'Intake',
@@ -140,6 +138,7 @@ const STATUS_LABELS: Record<string, string> = {
     pending_after_photos: 'After Repair',
     completed: 'Completed',
     road_ready: 'Road Ready',
+    scrapped: 'Scrapped',
 }
 
 export default function AdminModule() {
@@ -648,7 +647,7 @@ export default function AdminModule() {
             .eq('id', vehicleId)
 
         if (error) {
-            showToast('Error overriding status: ' + error.message, 'error')
+            showToast('Error overriding status: ' + statusSaveError(error.message), 'error')
         } else {
             showToast(`Status changed to ${STATUS_LABELS[newStatus] ?? newStatus}`, 'success')
             if (selectedVehicle) {
@@ -698,8 +697,13 @@ export default function AdminModule() {
 
     // ---- Staged edit session (view-only default; Edit Details unlocks) ----
 
-    // A Road Ready vehicle is view-only. An admin can still move it back to an
+    // A Road Ready or Scrapped vehicle is view-only. An admin can still move it back to an
     // earlier status, which unlocks the rest once saved.
+    // Scrap papers are listed only for a vehicle that is scrapped, or was until its status was corrected.
+    const documentCategories: string[] = [
+        ...DOCUMENT_CATEGORIES,
+        ...SCRAP_DOCUMENTS.filter((cat) => selectedVehicle?.status === 'scrapped' || mediaItems.some((m) => m.media_type === 'document' && m.category === cat)),
+    ]
     const canEditDetails = editMode && !isReleased(selectedVehicle?.status)
 
     function clearStaged() {
@@ -757,13 +761,13 @@ export default function AdminModule() {
             return
         }
         setPendingDocOps(ops => [...ops.filter(o => !(o.type === 'upload' && o.category === category)), { type: 'upload', category, file }])
-        showToast(`${adminDocumentLabel(category)} queued — confirm Save to upload.`, 'success')
+        showToast(`${documentLabel(category)} queued — confirm Save to upload.`, 'success')
         e.target.value = ''
     }
 
     function stageDocRemove(category: string) {
         setPendingDocOps(ops => [...ops.filter(o => !(o.type === 'remove' && o.category === category)), { type: 'remove', category }])
-        showToast(`${adminDocumentLabel(category)} removal staged — confirm Save to apply.`, 'success')
+        showToast(`${documentLabel(category)} removal staged — confirm Save to apply.`, 'success')
     }
 
     // Photo removal staging (toggleable; staging stays in-session).
@@ -805,7 +809,7 @@ export default function AdminModule() {
         // Documents: uploads first, then removals.
         for (const op of pendingDocOps) {
             if (op.type === 'upload' && op.file) {
-                const label = adminDocumentLabel(op.category)
+                const label = documentLabel(op.category)
                 setUploadingCategory(op.category)
                 try {
                     const watermarkLabel = `CONFIDENTIAL • ${selectedVehicle.plate_number} • ${op.category.toUpperCase()} • ${new Date().toLocaleDateString()}`
@@ -1451,7 +1455,7 @@ export default function AdminModule() {
                                     <p className="mt-3 text-lg font-semibold leading-snug">{stagedVehicle?.make_model_year || selectedVehicle.make_model_year}</p>
                                     {isReleased(selectedVehicle.status) && (
                                         <p className={`text-xs font-semibold mt-2 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
-                                            <Icon name="lock" /> Road Ready — view only. To make a correction, press Edit Details and change the status first.
+                                            <Icon name="lock" /> {STATUS_LABELS[selectedVehicle.status]}: view only. To make a correction, press Edit Details and change the status first.
                                         </p>
                                     )}
                                     {stagedVehicle && (
@@ -1512,6 +1516,7 @@ export default function AdminModule() {
                                             <option value="pending_after_photos">After Repair</option>
                                             <option value="completed">Completed</option>
                                             <option value="road_ready">Road Ready</option>
+                                            <option value="scrapped">Scrapped</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1545,20 +1550,35 @@ export default function AdminModule() {
                             </dl>
                         </div>
 
+                        {/* Read-only here: front desk enters these on the vehicle page. */}
+                        <div className="mb-8 grid items-start gap-x-8 lg:grid-cols-2">
+                            {(['claim', 'inspection', 'transfer'] as const).map((section) => (
+                                <BerDetailsPanel
+                                    key={`${section}-${selectedVehicle.id}`}
+                                    vehicleId={selectedVehicle.id}
+                                    status={selectedVehicle.status}
+                                    role="admin"
+                                    userId={null}
+                                    section={section}
+                                    showToast={showToast}
+                                />
+                            ))}
+                        </div>
+
                         <div className="space-y-8">
                             <div className={`rounded-xl border p-6 sm:p-8 ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
                                 <h3 className={`text-sm font-semibold mb-6 pb-4 border-b ${isDark ? 'border-zinc-800/50' : 'border-zinc-200'}`}>
-                                    Mandatory Documents ({mediaItems.filter(m => m.media_type === 'document').length}/4 Uploaded)
+                                    Documents ({mediaItems.filter(m => m.media_type === 'document').length}/{documentCategories.length} Uploaded)
                                 </h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    {DOCUMENT_CATEGORIES.map((cat) => {
+                                    {documentCategories.map((cat) => {
                                         const doc = mediaItems.find(m => m.media_type === 'document' && m.category === cat)
                                         const queuedUpload = pendingDocOps.some(o => o.type === 'upload' && o.category === cat)
                                         const queuedRemove = pendingDocOps.some(o => o.type === 'remove' && o.category === cat)
                                         return (
                                             <div key={cat} className={`border rounded-xl p-4 flex flex-col justify-between ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
                                                 <div>
-                                                    <p className="text-[13px] font-semibold mb-1">{adminDocumentLabel(cat)}</p>
+                                                    <p className="text-[13px] font-semibold mb-1">{documentLabel(cat)}</p>
                                                     <p className={`text-[13px] font-medium mb-4 ${doc ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500'}`}>{doc ? 'Uploaded' : 'Missing'}</p>
                                                     {canEditDetails && queuedRemove && (
                                                         <p className="-mt-3 mb-3 text-xs font-semibold text-rose-700 dark:text-rose-400">● Will be removed on save</p>
@@ -1571,7 +1591,7 @@ export default function AdminModule() {
                                                     <div className="flex gap-2">
                                                         <button
                                                             type="button"
-                                                            onClick={() => setPreviewMedia({ items: [{ url: doc.file_url, title: `${selectedVehicle.plate_number} - ${adminDocumentLabel(cat)}` }], index: 0 })}
+                                                            onClick={() => setPreviewMedia({ items: [{ url: doc.file_url, title: `${selectedVehicle.plate_number} - ${documentLabel(cat)}` }], index: 0 })}
                                                             className={`${canEditDetails ? 'w-1/2' : 'w-full'} text-center py-2 rounded-lg text-[13px] font-semibold transition-colors border cursor-pointer ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-brand-300 border-zinc-700' : 'bg-white hover:bg-zinc-100 text-brand-600 border-zinc-200'}`}
                                                         >
                                                             View Document

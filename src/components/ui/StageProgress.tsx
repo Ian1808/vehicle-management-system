@@ -1,5 +1,5 @@
 import { stageColor } from '@/lib/stageColors'
-import { STATUS_ORDER, statusLabel } from '@/lib/vehicleFilters'
+import { SCRAPPED, STATUS_ORDER, statusLabel } from '@/lib/vehicleFilters'
 
 function stageIndex(status: string | null | undefined): number {
     return STATUS_ORDER.findIndex((key) => key === status)
@@ -12,14 +12,16 @@ export function StageProgress({ status }: { status: string }) {
     return (
         <span className="block w-full max-w-36">
             <span className={`inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold ${color.soft}`}>{statusLabel(status)}</span>
-            <span aria-hidden="true" className="mt-1.5 flex gap-[3px]">
-                {STATUS_ORDER.map((key, i) => (
-                    <span
-                        key={key}
-                        className={`h-[5px] flex-1 rounded-full ${i <= current ? color.solid : 'bg-zinc-900/10 dark:bg-white/15'}`}
-                    />
-                ))}
-            </span>
+            {status !== SCRAPPED && (
+                <span aria-hidden="true" className="mt-1.5 flex gap-[3px]">
+                    {STATUS_ORDER.map((key, i) => (
+                        <span
+                            key={key}
+                            className={`h-[5px] flex-1 rounded-full ${i <= current ? color.solid : 'bg-zinc-900/10 dark:bg-white/15'}`}
+                        />
+                    ))}
+                </span>
+            )}
         </span>
     )
 }
@@ -28,6 +30,8 @@ export function StageProgress({ status }: { status: string }) {
 export function StageStepper({ status }: { status: string }) {
     const current = stageIndex(status)
     const color = stageColor(status)
+    // A scrapped vehicle has left the repair stages, so the steps would mislead.
+    if (status === SCRAPPED) return <p className={`inline-block rounded-md px-2.5 py-1 text-sm font-semibold ${color.soft}`}>{statusLabel(status)}</p>
     return (
         <>
             <div className="sm:hidden">
