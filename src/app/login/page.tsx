@@ -69,11 +69,14 @@ export default function LoginPage() {
             return
         }
 
-        const { data: userData, error: userError } = await supabase
-            .from('users')
-            .select('role')
-            .eq('id', authData.user.id)
-            .single()
+        // The last_login stamp (server-side, service role) lets the admin/manager staff
+        // lists show a real "Last login". It runs alongside the role check so it does
+        // not add to the wait, and it finishes before the redirect cancels requests.
+        const [{ data: userData, error: userError }] = await Promise.all([
+            supabase.from('users').select('role').eq('id', authData.user.id).single(),
+            // Non-fatal: a failed stamp must never block the login.
+            fetch('/api/auth/last-login', { method: 'POST' }).catch(() => null),
+        ])
 
         if (userError || !userData) {
             showToast('User role profile not found in database.', 'error')
@@ -81,19 +84,8 @@ export default function LoginPage() {
             return
         }
 
-        // Stamp users.last_login (server-side, service role) before redirecting so the
-        // admin/manager staff lists show a real "Last login" instead of "Never logged in".
-        try {
-            await fetch('/api/auth/last-login', { method: 'POST' })
-        } catch {
-            // Non-fatal: a failed stamp must never block the login.
-        }
-
         showToast('Login successful! Redirecting...', 'success')
-
-        setTimeout(() => {
-            window.location.href = '/'
-        }, 1000)
+        window.location.href = '/'
     }
 
     const bgClass = isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'

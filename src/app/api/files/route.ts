@@ -19,30 +19,34 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ message: 'SUPABASE_SERVICE_ROLE_KEY is not configured.' }, { status: 503 })
     }
 
-    const user = await getSessionUser()
-    if (!user) return unauthorizedResponse()
-
     const file = req.nextUrl.searchParams.get('file') || ''
     const path = storedFilePath(file)
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
+
+    // Photos load many at a time, so lookups run together wherever they can.
+    // Nothing is returned until every check below has passed.
+    const [user, mediaRes] = await Promise.all([
+        getSessionUser(),
+        // The same file can be recorded on more than one vehicle.
+        path ? admin.from('vehicle_media').select('vehicle_id, media_type').eq('file_url', file).limit(50) : null,
+    ])
+    if (!user) return unauthorizedResponse()
     if (!path) return notFound()
 
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
-    const [profileRes, mediaRes] = await Promise.all([
-        admin.from('users').select('*').eq('id', user.id).maybeSingle(),
-        // The same file can be recorded on more than one vehicle.
-        admin.from('vehicle_media').select('vehicle_id, media_type').eq('file_url', file).limit(50),
-    ])
-    const profile = profileRes.data
-    const records = (mediaRes.data || []).filter((m) => pathMatchesVehicle(path, m.vehicle_id))
-
+    const records = (mediaRes?.data || []).filter((m) => pathMatchesVehicle(path, m.vehicle_id))
     // Same answer for "missing" and "not yours", so files cannot be probed.
-    if (!profile || records.length === 0) return notFound()
+    if (records.length === 0) return notFound()
 
     const vehicleIds = [...new Set(records.map((m) => m.vehicle_id))]
-    const [vehiclesRes, assignmentsRes] = await Promise.all([
+    const [profileRes, vehiclesRes, assignmentsRes, signed] = await Promise.all([
+        admin.from('users').select('*').eq('id', user.id).maybeSingle(),
         admin.from('vehicles').select('*').in('id', vehicleIds),
         admin.from('vehicle_assignments').select('vehicle_id').eq('technician_id', user.id).in('vehicle_id', vehicleIds),
+        admin.storage.from(VEHICLE_FILES_BUCKET).createSignedUrl(path, LINK_SECONDS),
     ])
+    const profile = profileRes.data
+    if (!profile) return notFound()
+
     const companyOf = new Map((vehiclesRes.data || []).map((v) => [v.id, v.company_id ?? null]))
     const assigned = new Set((assignmentsRes.data || []).map((a) => a.vehicle_id))
     const viewer = {
@@ -60,7 +64,7 @@ export async function GET(req: NextRequest) {
     )
     if (!allowed) return notFound()
 
-    const { data, error } = await admin.storage.from(VEHICLE_FILES_BUCKET).createSignedUrl(path, LINK_SECONDS)
+    const { data, error } = signed
     if (error || !data?.signedUrl) {
         console.error('[files] could not sign', { message: error?.message })
         return notFound()
