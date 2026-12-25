@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Icon from '@/components/ui/Icon'
+import PhotoArrow from '@/components/ui/PhotoArrow'
 import type { PreviewItem } from '@/components/ui/PreviewModal'
 import { fileSrc } from '@/lib/fileAccess'
 import { EXTRA_GROUP_LABELS, extraPhotoGroup, extraPhotoLabel } from '@/lib/extraPhotos'
@@ -63,6 +64,10 @@ export default function VehicleGallery({ media, status, plate, onOpen }: Vehicle
     }
 
     const shown = active.slots.find((slot) => slot.key === pickedSlot) ?? active.taken[0] ?? active.slots[0]
+    // The arrows skip angles that have no photo yet.
+    const position = active.slots.findIndex((slot) => slot.key === shown?.key)
+    const previous = active.slots.slice(0, Math.max(0, position)).findLast((slot) => slot.url)
+    const next = active.slots.slice(position + 1).find((slot) => slot.url)
     const openShown = () =>
         onOpen(
             active.taken.map((slot) => ({ url: slot.url as string, title: `${plate} - ${slot.label} (${active.label})` })),
@@ -89,25 +94,29 @@ export default function VehicleGallery({ media, status, plate, onOpen }: Vehicle
                 ))}
             </div>
 
-            {shown?.url ? (
-                <button
-                    type="button"
-                    onClick={openShown}
-                    aria-label={`Open ${shown.label} full size`}
-                    className="relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-xl bg-zinc-900"
-                >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img key={shown.url} src={fileSrc(shown.url, 1200)} alt={`${plate} - ${shown.label} (${active.label})`} className="h-full w-full object-contain" />
-                    <span className="absolute bottom-3 left-3 rounded-md bg-black/75 px-2.5 py-1 text-sm font-semibold text-white">{shown.label}</span>
-                </button>
-            ) : (
-                <div className="grid aspect-[4/3] place-items-center rounded-xl border border-dashed border-zinc-400 text-center text-[15px] text-zinc-600 dark:border-zinc-600 dark:text-zinc-400">
-                    <span>
-                        <Icon name="camera" className="mx-auto mb-2 h-8 w-8" />
-                        {shown ? `${shown.label}: not taken yet` : `No ${active.label.toLowerCase()} photos`}
-                    </span>
-                </div>
-            )}
+            <div className="relative">
+                {shown?.url ? (
+                    <button
+                        type="button"
+                        onClick={openShown}
+                        aria-label={`Open ${shown.label} full size`}
+                        className="relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-xl bg-zinc-900"
+                    >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img key={shown.url} src={fileSrc(shown.url, 1200)} alt={`${plate} - ${shown.label} (${active.label})`} className="h-full w-full object-contain" />
+                        <span className="absolute bottom-3 left-3 rounded-md bg-black/75 px-2.5 py-1 text-sm font-semibold text-white">{shown.label}</span>
+                    </button>
+                ) : (
+                    <div className="grid aspect-[4/3] place-items-center rounded-xl border border-dashed border-zinc-400 text-center text-[15px] text-zinc-600 dark:border-zinc-600 dark:text-zinc-400">
+                        <span>
+                            <Icon name="camera" className="mx-auto mb-2 h-8 w-8" />
+                            {shown ? `${shown.label}: not taken yet` : `No ${active.label.toLowerCase()} photos`}
+                        </span>
+                    </div>
+                )}
+                {previous && <PhotoArrow direction="previous" onClick={() => setPickedSlot(previous.key)} />}
+                {next && <PhotoArrow direction="next" onClick={() => setPickedSlot(next.key)} />}
+            </div>
 
             {active.slots.length > 0 && (
                 <ul className="mt-3 grid grid-cols-4 gap-2">
