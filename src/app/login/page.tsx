@@ -32,6 +32,28 @@ export default function LoginPage() {
         setTimedOut(new URLSearchParams(window.location.search).get('signed_out') === 'idle')
     }, [])
 
+    // Going back can show this page from the browser's memory or cache without asking
+    // the server, which would normally send a signed-in person on to the app.
+    useEffect(() => {
+        async function leaveIfSignedIn() {
+            const auth = createClient().auth
+            const { data } = await auth.getSession()
+            if (!data.session) return
+            // Confirmed with the server, so an ended session does not bounce between pages.
+            const { data: confirmed } = await auth.getUser()
+            if (confirmed.user) window.location.replace('/')
+        }
+        function onShow(event: PageTransitionEvent) {
+            if (!event.persisted) return
+            // The page comes back exactly as it was left, with the button still busy.
+            setLoading(false)
+            leaveIfSignedIn()
+        }
+        leaveIfSignedIn()
+        window.addEventListener('pageshow', onShow)
+        return () => window.removeEventListener('pageshow', onShow)
+    }, [])
+
     function showToast(message: string, type: 'success' | 'error') {
         setToast({ message, type })
         setTimeout(() => setToast(null), 4000)
@@ -100,7 +122,8 @@ export default function LoginPage() {
         }
 
         showToast('Login successful! Redirecting...', 'success')
-        window.location.href = '/'
+        // Replaces the login page in the history, so Back does not return to it.
+        window.location.replace('/')
     }
 
     const bgClass = isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-background text-zinc-900'
