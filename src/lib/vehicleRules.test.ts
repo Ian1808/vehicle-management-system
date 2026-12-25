@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isReleased, pendingJobs, pendingJobsMessage, statusSaveError, vehicleSaveError } from './vehicleRules'
+import { frontDeskCanEditRepairCost, isReleased, pendingJobs, pendingJobsMessage, statusSaveError, vehicleSaveError } from './vehicleRules'
 
 describe('isReleased', () => {
     it('is true only for finished vehicles', () => {
@@ -7,6 +7,15 @@ describe('isReleased', () => {
         expect(isReleased('scrapped')).toBe(true)
         for (const status of ['intake', 'in_repair', 'completed', '', null, undefined]) {
             expect(isReleased(status)).toBe(false)
+        }
+    })
+})
+
+describe('frontDeskCanEditRepairCost', () => {
+    it('opens only while the vehicle is Completed', () => {
+        expect(frontDeskCanEditRepairCost('completed')).toBe(true)
+        for (const status of ['intake', 'in_repair', 'pending_after_photos', 'road_ready', 'scrapped', null]) {
+            expect(frontDeskCanEditRepairCost(status)).toBe(false)
         }
     })
 })

@@ -9,6 +9,11 @@ export function viewOnlyMessage(status: string | null | undefined): string {
     return `This vehicle is ${status === 'scrapped' ? 'Scrapped' : 'Road Ready'} and can only be viewed.`
 }
 
+/** Front desk enters the repair cost once the repair is done, until the vehicle is closed. */
+export function frontDeskCanEditRepairCost(status: string | null | undefined): boolean {
+    return status === 'completed'
+}
+
 /** Third-party jobs that still have to be finished or removed before the vehicle is closed. */
 export function pendingJobs<T extends { status: string }>(assignments: T[]): T[] {
     return assignments.filter((a) => a.status !== 'completed')
