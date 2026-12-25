@@ -16,6 +16,7 @@ import ActivityLog from '@/components/admin/ActivityLog'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import { filterVehicles } from '@/lib/vehicleSearch'
+import { setVehicleInUrl, vehicleFromUrl, vehicleIdFromUrl } from '@/lib/vehicleUrl'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import ResponsiveTable from '@/components/ui/ResponsiveTable'
@@ -270,6 +271,7 @@ export default function AdminModule() {
         ])
         await fetchScanLogs(vehiclesList)
         setLoading(false)
+        return vehiclesList
     }
 
     // Access check + initial load. Kept after fetchAllData's declaration so the
@@ -295,7 +297,10 @@ export default function AdminModule() {
                 return
             }
 
-            fetchAllData()
+            // Reopen the vehicle that was open before a refresh.
+            if (vehicleIdFromUrl()) setActiveTab('vehicles')
+            const openVehicle = vehicleFromUrl(await fetchAllData())
+            if (openVehicle) selectVehicle(openVehicle)
         }
         checkAdminAccess()
     }, [])
@@ -483,7 +488,13 @@ export default function AdminModule() {
 
     const selectVehicle = (v: Vehicle) => {
         setSelectedVehicle(v)
+        setVehicleInUrl(v.id)
         fetchMedia(v.id)
+    }
+
+    const closeVehicle = () => {
+        setSelectedVehicle(null)
+        setVehicleInUrl(null)
     }
 
     async function handleCreateStaffUser(payload: StaffUserPayload): Promise<boolean> {
@@ -678,7 +689,7 @@ export default function AdminModule() {
                     showToast('Error deleting vehicle: ' + error.message, 'error')
                 } else {
                     showToast('Vehicle moved to trash.', 'success')
-                    if (selectedVehicle?.id === vehicleId) setSelectedVehicle(null)
+                    if (selectedVehicle?.id === vehicleId) closeVehicle()
                     fetchAllData()
                 }
             }
@@ -1263,7 +1274,7 @@ export default function AdminModule() {
                     active={activeTab}
                     onSelect={(key) => {
                         setActiveTab(key as typeof activeTab)
-                        setSelectedVehicle(null)
+                        closeVehicle()
                     }}
                     footer={
                         <button
@@ -1414,7 +1425,7 @@ export default function AdminModule() {
                                         <>
                                             <button
                                                 type="button"
-                                                onClick={() => { setEditMode(true); setSelectedVehicle(v); fetchMedia(v.id) }}
+                                                onClick={() => { setEditMode(true); selectVehicle(v) }}
                                                 aria-label={`Edit ${v.plate_number}`}
                                                 title="Edit vehicle"
                                                 className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white"
@@ -1445,7 +1456,7 @@ export default function AdminModule() {
                         <button
                             onClick={() => {
                                 if (editMode && hasStagedChanges()) setShowSaveDiscard(true)
-                                else setSelectedVehicle(null)
+                                else closeVehicle()
                             }}
                             className="mb-3 -ml-1 flex min-h-11 w-fit cursor-pointer items-center gap-1 text-[15px] text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
                         >

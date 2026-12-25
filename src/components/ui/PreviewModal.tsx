@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { fileSrc } from '@/lib/fileAccess'
 import Icon from '@/components/ui/Icon'
+import PhotoArrow from '@/components/ui/PhotoArrow'
 
 export type PreviewItem = { url: string; title: string }
 export type PreviewState = { items: PreviewItem[]; index: number } | null
@@ -74,17 +75,7 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
 
                 <div className={`flex-1 overflow-auto flex items-center justify-center rounded-xl my-3 border p-2 relative ${isDark ? 'bg-zinc-950 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'
                     }`}>
-                    {canPrev && (
-                        <button
-                            onClick={() => onNavigate(preview.index - 1)}
-                            title="Previous"
-                            aria-label="Previous photo"
-                            className={`absolute left-3 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full flex items-center justify-center text-xl font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800/95 hover:bg-zinc-700 text-white' : 'bg-white/95 hover:bg-zinc-100 text-zinc-800'
-                                }`}
-                        >
-                            ‹
-                        </button>
-                    )}
+                    {canPrev && <PhotoArrow direction="previous" onClick={() => onNavigate(preview.index - 1)} />}
                     {isPdf ? (
                         <iframe src={src} className="w-full h-[68vh] rounded-lg border-0" title={item.title} />
                     ) : zoom === 1 ? (
@@ -107,17 +98,7 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
                             />
                         </div>
                     )}
-                    {canNext && (
-                        <button
-                            onClick={() => onNavigate(preview.index + 1)}
-                            title="Next"
-                            aria-label="Next photo"
-                            className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full flex items-center justify-center text-xl font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800/95 hover:bg-zinc-700 text-white' : 'bg-white/95 hover:bg-zinc-100 text-zinc-800'
-                                }`}
-                        >
-                            ›
-                        </button>
-                    )}
+                    {canNext && <PhotoArrow direction="next" onClick={() => onNavigate(preview.index + 1)} />}
                 </div>
 
                 {!isPdf && (

@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import VehicleTable from '@/components/ui/VehicleTable'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
+import { setVehicleInUrl, vehicleFromUrl } from '@/lib/vehicleUrl'
 import CountBars from '@/components/ui/CountBars'
 import { stageColor } from '@/lib/stageColors'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, ALL_STATUSES, STATUS_LABELS, type VehicleFilters } from '@/lib/vehicleFilters'
@@ -117,7 +118,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
         }
     }
 
-    async function loadCompanyData(companyId: string) {
+    async function loadCompanyData(companyId: string): Promise<CompanyVehicle[]> {
         const [vehRes, staffRes] = await Promise.all([
             supabase
                 .from('vehicles')
@@ -136,6 +137,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
         else setVehicles(vehRes.data || [])
         if (staffRes.error) console.warn('[ManagerDashboard] staff fetch:', staffRes.error.message)
         else setStaff(staffRes.data || [])
+        return vehRes.data || []
     }
 
     useEffect(() => {
@@ -174,7 +176,9 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
                         .eq('id', userData.company_id)
                         .single()
                     setCompanyName(company?.name || '')
-                    await loadCompanyData(userData.company_id)
+                    const list = await loadCompanyData(userData.company_id)
+                    // Reopen the vehicle that was open before a refresh.
+                    if (view === 'vehicles') setDetailVehicleId(vehicleFromUrl(list)?.id ?? null)
                 } else {
                     // Admin: pick which company to inspect
                     const { data: comps, error: compErr } = await supabase
@@ -195,7 +199,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
             }
         }
         init()
-    }, [supabase])
+    }, [supabase, view])
 
     async function handleCompanyChange(nextId: string) {
         if (!nextId) return
@@ -300,7 +304,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
                         embedded
                         detailOnly
                         initialVehicleId={detailVehicleId}
-                        onExit={() => setDetailVehicleId(null)}
+                        onExit={() => { setDetailVehicleId(null); setVehicleInUrl(null) }}
                     />
                 ) : view === 'dashboard' ? (
                     <div className="space-y-5">
@@ -375,7 +379,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
                             ) : (
                                 <VehicleTable
                                     vehicles={filteredVehicles}
-                                    onOpen={(v) => setDetailVehicleId(v.id)}
+                                    onOpen={(v) => { setDetailVehicleId(v.id); setVehicleInUrl(v.id) }}
                                     actions={(v) => !isReleased(v.status) && (
                                         <button
                                             type="button"

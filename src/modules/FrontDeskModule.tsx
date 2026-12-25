@@ -24,6 +24,7 @@ import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
+import { setVehicleInUrl, vehicleFromUrl } from '@/lib/vehicleUrl'
 import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError, viewOnlyMessage } from '@/lib/vehicleRules'
 import { fetchAssignmentsForVehicle } from '@/services/assignmentService'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, ALL_STATUSES, SCRAPPED, STATUS_LABELS, type VehicleFilters } from '@/lib/vehicleFilters'
@@ -171,17 +172,9 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
         const list = await fetchActiveVehicles(userData?.role === 'admin' ? null : (userData?.company_id || null))
         setVehicles(list)
 
-        // Deep-link: open a specific vehicle directly (?tab=frontdesk&vehicle=<id>, or initialVehicleId prop)
-        const params = new URLSearchParams(window.location.search)
-        const vehicleParam = params.get('vehicle') || initialVehicleId
-        if (vehicleParam && list) {
-          const target = list.find(v => v.id === vehicleParam)
-          if (target) setSelectedVehicle(target)
-          // Consume the URL param so it doesn't re-open on later visits
-          const url = new URL(window.location.href)
-          url.searchParams.delete('vehicle')
-          window.history.replaceState(null, '', url.pathname + url.search)
-        }
+        // Open the vehicle the parent asked for, or the one that was open before a refresh.
+        const target = initialVehicleId ? list.find(v => v.id === initialVehicleId) : vehicleFromUrl(list)
+        if (target) setSelectedVehicle(target)
       } catch (err) {
         showToast(errorMessage(err, 'Initialization failed'), 'error')
       } finally {
@@ -855,9 +848,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 if (editMode && hasStagedChanges()) { setShowSaveDiscard(true); return }
                 if (detailOnly) { onExit?.(); return }
                 setSelectedVehicle(null)
-                const url = new URL(window.location.href)
-                url.searchParams.delete('vehicle')
-                window.history.replaceState(null, '', url.pathname + url.search)
+                setVehicleInUrl(null)
               }} className="-ml-1 flex min-h-11 w-fit cursor-pointer items-center gap-1 text-[15px] text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
                 <Icon name="back" /> All vehicles
               </button>
@@ -1235,7 +1226,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
             ) : filteredVehicles.length === 0 ? (
               <EmptyState isDark={isDark} message="No vehicles match your search and filters." />
             ) : (
-              <VehicleTable vehicles={filteredVehicles} onOpen={setSelectedVehicle} />
+              <VehicleTable vehicles={filteredVehicles} onOpen={(v) => { setSelectedVehicle(v); setVehicleInUrl(v.id) }} />
             )}
           </div>
         )}
