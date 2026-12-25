@@ -22,6 +22,7 @@ import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
+import { setVehicleInUrl, vehicleFromUrl } from '@/lib/vehicleUrl'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
 import { fileSrc } from '@/lib/fileAccess'
 import { isReleased, viewOnlyMessage } from '@/lib/vehicleRules'
@@ -184,6 +185,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                         .order('created_at', { ascending: false })
                     if (!fallback.error) {
                         setVehicles(fallback.data || [])
+                        setSelectedVehicle(vehicleFromUrl<Vehicle>(fallback.data || []))
                         setLoading(false)
                         return
                     }
@@ -191,6 +193,8 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
                 if (fetchErr) throw fetchErr
                 setVehicles(list || [])
+                // Reopen the vehicle that was open before a refresh.
+                setSelectedVehicle(vehicleFromUrl<Vehicle>(list || []))
             } catch (err) {
                 showToast(errorMessage(err, 'Initialization failed'), 'error')
             } finally {
@@ -809,7 +813,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                     </div>
                 ) : selectedVehicle ? (
                     <div>
-                        <button onClick={() => setSelectedVehicle(null)} className="-ml-1 mb-3 flex min-h-11 cursor-pointer items-center gap-1 text-[15px] text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
+                        <button onClick={() => { setSelectedVehicle(null); setVehicleInUrl(null) }} className="-ml-1 mb-3 flex min-h-11 cursor-pointer items-center gap-1 text-[15px] text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
                             <Icon name="back" /> My jobs
                         </button>
 
@@ -1010,7 +1014,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                             {filteredVehicles.length === 0 ? (
                                 <EmptyState isDark={isDark} message="No vehicles match your search and filters." />
                             ) : (
-                                <VehicleTable vehicles={filteredVehicles} onOpen={setSelectedVehicle} showFinance={false} />
+                                <VehicleTable vehicles={filteredVehicles} onOpen={(v) => { setSelectedVehicle(v); setVehicleInUrl(v.id) }} showFinance={false} />
                             )}
                             </>
                         )}
