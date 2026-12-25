@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Icon from '@/components/ui/Icon'
 import type { PreviewItem } from '@/components/ui/PreviewModal'
 import { fileSrc } from '@/lib/fileAccess'
+import { EXTRA_GROUP_LABELS, extraPhotoGroup, extraPhotoLabel } from '@/lib/extraPhotos'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { getPhotoStageRules } from '@/lib/photoStages'
 
@@ -18,17 +19,13 @@ type VehicleGalleryProps = {
 }
 
 const GROUPS = [
-    { key: 'before', type: 'photo_before', label: 'Before Repair' },
-    { key: 'after', type: 'photo_after', label: 'After Repair' },
-    { key: 'additional', type: 'photo_additional', label: 'Additional' },
+    { key: 'before', label: 'Before Repair', fixedAngles: true },
+    { key: 'repairing', label: EXTRA_GROUP_LABELS.repairing, fixedAngles: false },
+    { key: 'after', label: 'After Repair', fixedAngles: true },
+    { key: 'additional', label: EXTRA_GROUP_LABELS.additional, fixedAngles: false },
 ] as const
 
 type GroupKey = (typeof GROUPS)[number]['key']
-
-function extraLabel(category: string): string {
-    const words = category.replace(/^extra_/, '').replace(/_[a-f0-9]{8}$/i, '').replace(/_/g, ' ')
-    return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 /**
  * One large photo with every other angle beside it. Switching between Before and
@@ -40,10 +37,10 @@ export default function VehicleGallery({ media, status, plate, onOpen }: Vehicle
 
     const rules = getPhotoStageRules(status)
     const groups = GROUPS.filter((group) => rules[group.key] !== 'hidden').map((group) => {
-        const photos = media.filter((m) => m.media_type === group.type)
+        const photos = media.filter((m) => group.fixedAngles ? m.media_type === `photo_${group.key}` : extraPhotoGroup(m) === group.key)
         const slots =
-            group.key === 'additional'
-                ? photos.map((photo) => ({ key: photo.id, label: extraLabel(photo.category), url: photo.file_url as string | null }))
+            !group.fixedAngles
+                ? photos.map((photo) => ({ key: photo.id, label: extraPhotoLabel(photo.category), url: photo.file_url as string | null }))
                 : PHOTO_CATEGORIES.map((cat) => ({
                       key: cat.key,
                       label: cat.label,
@@ -87,7 +84,7 @@ export default function VehicleGallery({ media, status, plate, onOpen }: Vehicle
                                 : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
                         }`}
                     >
-                        {group.label} {group.key === 'additional' ? group.taken.length : `${group.taken.length}/${group.slots.length}`}
+                        {group.label} {!group.fixedAngles ? group.taken.length : `${group.taken.length}/${group.slots.length}`}
                     </button>
                 ))}
             </div>
@@ -107,7 +104,7 @@ export default function VehicleGallery({ media, status, plate, onOpen }: Vehicle
                 <div className="grid aspect-[4/3] place-items-center rounded-xl border border-dashed border-zinc-400 text-center text-[15px] text-zinc-600 dark:border-zinc-600 dark:text-zinc-400">
                     <span>
                         <Icon name="camera" className="mx-auto mb-2 h-8 w-8" />
-                        {shown ? `${shown.label}: not taken yet` : 'No additional photos'}
+                        {shown ? `${shown.label}: not taken yet` : `No ${active.label.toLowerCase()} photos`}
                     </span>
                 </div>
             )}

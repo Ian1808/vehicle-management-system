@@ -26,6 +26,7 @@ import VehicleAuditGrid from '@/components/admin/VehicleAuditGrid'
 import AdditionalPhotosGrid from '@/components/admin/AdditionalPhotosGrid'
 import VehicleEditModal, { type VehicleEditPayload } from '@/components/admin/VehicleEditModal'
 import { getPhotoStageRules } from '@/lib/photoStages'
+import { EXTRA_GROUP_LABELS, extraPhotoGroup, extraPhotoLabel, type ExtraPhotoGroup } from '@/lib/extraPhotos'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { ROLE_OPTIONS } from '@/lib/roles'
 import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
@@ -955,12 +956,12 @@ export default function AdminModule() {
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
 
-    function openAdditionalGallery(clickedUrl: string) {
+    function openExtraGallery(group: ExtraPhotoGroup, clickedUrl: string) {
         const items = mediaItems
-            .filter(m => m.media_type === 'photo_additional')
+            .filter(m => extraPhotoGroup(m) === group)
             .map(m => ({
                 url: m.file_url,
-                title: `${selectedVehicle?.plate_number ?? ''} - ${m.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/i, '').replace(/_/g, ' ')} (Additional)`,
+                title: `${selectedVehicle?.plate_number ?? ''} - ${extraPhotoLabel(m.category)} (${EXTRA_GROUP_LABELS[group]})`,
             }))
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
@@ -1020,6 +1021,7 @@ export default function AdminModule() {
     const adminStage = selectedVehicle ? getPhotoStageRules(selectedVehicle.status) : null
     const adminShowBefore = adminStage?.before !== 'hidden'
     const adminShowAfter = adminStage?.after !== 'hidden'
+    const adminShowRepairing = adminStage?.repairing !== 'hidden'
     const adminShowAdditional = adminStage?.additional !== 'hidden'
 
     // Impersonation: "Log in as this user" from the Users section.
@@ -1642,12 +1644,25 @@ export default function AdminModule() {
                                 />
                             )}
 
+                            {canEditDetails && adminShowRepairing && (
+                                <AdditionalPhotosGrid
+                                    isDark={isDark}
+                                    group="repairing"
+                                    mediaItems={mediaItems}
+                                    vehiclePlate={selectedVehicle.plate_number}
+                                    onView={(url) => openExtraGallery('repairing', url)}
+                                    onRemove={canEditDetails ? requestRemovePhoto : undefined}
+                                    pendingRemovalIds={canEditDetails ? pendingPhotoRemovals.map(p => p.id) : undefined}
+                                />
+                            )}
+
                             {canEditDetails && adminShowAdditional && (
                                 <AdditionalPhotosGrid
                                     isDark={isDark}
+                                    group="additional"
                                     mediaItems={mediaItems}
                                     vehiclePlate={selectedVehicle.plate_number}
-                                    onView={(url) => openAdditionalGallery(url)}
+                                    onView={(url) => openExtraGallery('additional', url)}
                                     onRemove={canEditDetails ? requestRemovePhoto : undefined}
                                     pendingRemovalIds={canEditDetails ? pendingPhotoRemovals.map(p => p.id) : undefined}
                                 />
