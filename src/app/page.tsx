@@ -11,6 +11,9 @@ import AdminModule from '@/modules/AdminModule'
 import ManagerDashboardModule, { type ManagerView } from '@/modules/ManagerDashboardModule'
 import ManagerActivityModule from '@/modules/ManagerActivityModule'
 import ManagerPanelBanksModule from '@/modules/ManagerPanelBanksModule'
+import { useIdleTimeout } from '@/hooks/useIdleTimeout'
+import { idleState } from '@/lib/idleTimeout'
+import { endSession, fetchIdleTimeout, logSignOut, readLastActivity, type SignOutAction } from '@/services/sessionService'
 import Icon, { type IconName } from '@/components/ui/Icon'
 import AppShell, { ShellNav } from '@/components/ui/AppShell'
 
@@ -80,11 +83,21 @@ export default function MainDashboard() {
                 setCurrentUserId(user.id)
                 setCurrentUserEmail(user.email || '')
 
-                const { data: userData } = await supabase
-                    .from('users')
-                    .select('role, full_name, username, company_id')
-                    .eq('id', user.id)
-                    .single()
+                const [{ data: userData }, idleMinutes] = await Promise.all([
+                    supabase
+                        .from('users')
+                        .select('role, full_name, username, company_id')
+                        .eq('id', user.id)
+                        .single(),
+                    fetchIdleTimeout(supabase),
+                ])
+
+                // Closed the app and came back after the time was up.
+                const lastActivity = readLastActivity()
+                if (lastActivity && idleState(lastActivity, idleMinutes ?? null, Date.now()).kind === 'expired') {
+                    await signOut('sign_out_idle')
+                    return
+                }
 
                 const userRole = userData?.role as Role | undefined
                 if (!userRole || !ALLOWED_TABS[userRole]) {
@@ -131,6 +144,8 @@ export default function MainDashboard() {
         setImpersonation({ active: true, name: window.localStorage.getItem('vms_impersonating_user') || 'User' })
     }, [])
 
+    const idleSecondsLeft = useIdleTimeout(supabase, state === 'ready', () => signOut('sign_out_idle'))
+
     function selectTab(next: string) {
         const url = new URL(window.location.href)
         // A vehicle left open belongs to the tab being left.
@@ -140,17 +155,18 @@ export default function MainDashboard() {
         window.history.replaceState(null, '', url.pathname + url.search)
     }
 
-    async function signOut() {
+    async function signOut(action: SignOutAction = 'sign_out') {
         window.localStorage.removeItem('vms_impersonating')
         window.localStorage.removeItem('vms_impersonating_user')
         window.localStorage.removeItem('vms_impersonate_backup')
-        await supabase.auth.signOut()
-        window.location.replace('/login')
+        await endSession(supabase, action)
+        window.location.replace(action === 'sign_out_idle' ? '/login?signed_out=idle' : '/login')
     }
 
     // Restore the admin session captured before impersonation; fall back to a
     // full sign-out if the backup is missing or its refresh token has expired.
     async function exitImpersonation() {
+        await logSignOut(supabase, 'exit_login_as')
         let restored = false
         try {
             const raw = window.localStorage.getItem('vms_impersonate_backup')
@@ -226,7 +242,7 @@ export default function MainDashboard() {
                     <div className="text-4xl mb-4"><Icon name="lock" /></div>
                     <h1 className="text-lg font-semibold mb-2">Access Restricted</h1>
                     <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">Your account does not have access to any dashboard module. Please contact an administrator.</p>
-                    <button onClick={signOut} className="w-full bg-brand-600 hover:bg-brand-500 text-white font-semibold px-4 py-2.5 rounded-lg text-[13px] cursor-pointer">Sign Out</button>
+                    <button onClick={() => signOut()} className="w-full bg-brand-600 hover:bg-brand-500 text-white font-semibold px-4 py-2.5 rounded-lg text-[13px] cursor-pointer">Sign Out</button>
                 </div>
             </div>
         )
@@ -292,6 +308,21 @@ export default function MainDashboard() {
                 />
             )}
 
+            {idleSecondsLeft !== null && (
+                <div role="alertdialog" aria-labelledby="idle-title" className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4">
+                    <div className="w-full max-w-sm rounded-xl bg-white p-6 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
+                        <h2 id="idle-title" className="text-lg font-semibold">Are you still there?</h2>
+                        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                            You will be signed out in {idleSecondsLeft} {idleSecondsLeft === 1 ? 'second' : 'seconds'} because there has been no activity. Anything not saved will be lost.
+                        </p>
+                        {/* Any click or key press counts as activity and closes this. */}
+                        <button type="button" className="mt-5 min-h-11 w-full cursor-pointer rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-500">
+                            Stay signed in
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {confirmSignOut && (
                 <ConfirmModal
                     title="Confirm Sign Out"
@@ -299,7 +330,7 @@ export default function MainDashboard() {
                     confirmText="Sign Out"
                     confirmVariant="danger"
                     isDark={isDark}
-                    onConfirm={signOut}
+                    onConfirm={() => signOut()}
                     onCancel={() => setConfirmSignOut(false)}
                 />
             )}

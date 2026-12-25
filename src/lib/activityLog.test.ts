@@ -90,6 +90,8 @@ describe('values', () => {
         expect(formatValue('status', 'pending_before_photos')).toBe('Before Repair')
         expect(formatValue('company_id', 'c1', { c1: 'Workshop 2' })).toBe('Workshop 2')
         expect(formatValue('is_deleted', false)).toBe('No')
+        expect(formatValue('idle_timeout_minutes', null)).toBe('Never')
+        expect(formatValue('idle_timeout_minutes', 30)).toBe('30 minutes')
         expect(formatValue('notes', null)).toBe('empty')
         expect(formatValue('repair_cost', 0)).toBe('0')
         expect(fieldLabel('repair_cost')).toBe('Repair cost')
