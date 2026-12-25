@@ -25,7 +25,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import { setVehicleInUrl, vehicleFromUrl } from '@/lib/vehicleUrl'
-import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError, viewOnlyMessage } from '@/lib/vehicleRules'
+import { frontDeskCanEditRepairCost, isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError, viewOnlyMessage } from '@/lib/vehicleRules'
 import { fetchAssignmentsForVehicle } from '@/services/assignmentService'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, ALL_STATUSES, SCRAPPED, STATUS_LABELS, type VehicleFilters } from '@/lib/vehicleFilters'
 import Icon from '@/components/ui/Icon'
@@ -539,6 +539,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
           : field === 'market_value' ? { market_value: amount }
           : { repair_cost: amount }
 
+      // Re-read the stage, because this page can stay open after someone else closes the vehicle.
+      const current = await fetchVehicleStatus(selectedVehicle.id)
+      if (isReleased(current)) throw new Error(viewOnlyMessage(current))
+
       const { error } = await supabase
         .from('vehicles')
         .update({ ...patch, updated_at: new Date().toISOString() })
@@ -886,7 +890,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                     {selectedVehicle.status === 'pending_after_photos' && `Waiting for the technician to take the after repair photos (${afterPhotos.length}/8 done).`}
                     {selectedVehicle.status === 'completed' && (restrictedRole
                       ? 'Repair complete — all photo evidence and documents are archived.'
-                      : 'Repair complete. Fill in the Inspection tab, then press “Mark as Road Ready” to confirm the vehicle is ready.')}
+                      : 'Repair complete. Enter the repair cost, fill in the Inspection tab, then press “Mark as Road Ready” to confirm the vehicle is ready.')}
                     {selectedVehicle.status === 'road_ready' && 'Vehicle is Road Ready. It can only be viewed.'}
                     {selectedVehicle.status === SCRAPPED && (restrictedRole
                       ? 'Vehicle is Scrapped. It can only be viewed.'
@@ -903,7 +907,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                   )}
                   {(released || (!restrictedRole && archivedStatus)) && (
                     <div className={`shrink-0 px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 ${isDark ? 'border-zinc-700 bg-zinc-900 text-zinc-400' : 'border-zinc-200 bg-white text-zinc-500'}`}>
-                      {released ? 'View only' : 'Details locked — manager can amend'}
+                      {released ? 'View only' : 'Some details locked, manager can amend'}
                     </div>
                   )}
                   {selectedVehicle.status === 'intake' && canEditCore && (
@@ -1000,7 +1004,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                     {([
                       { field: 'intake_cost' as const, label: 'Intake cost', editLabel: 'Intake Cost', canEdit: canEditCore },
                       { field: 'market_value' as const, label: 'Market value', editLabel: 'Market Value', canEdit: canEditCore },
-                      { field: 'repair_cost' as const, label: 'Repair cost', editLabel: 'Repair Cost', canEdit: canEditCore && archivedStatus },
+                      { field: 'repair_cost' as const, label: 'Repair cost', editLabel: 'Repair Cost', canEdit: restrictedRole ? editing && archivedStatus : frontDeskCanEditRepairCost(selectedVehicle.status) },
                     ]).map((cost) => (
                       <div key={cost.field} className="flex min-h-14 items-center gap-3 border-b border-zinc-200 py-2 last:border-0 dark:border-zinc-800">
                         <dt className="text-[15px] text-zinc-600 dark:text-zinc-400">{cost.label}</dt>
