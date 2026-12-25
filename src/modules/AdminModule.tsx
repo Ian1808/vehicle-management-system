@@ -13,6 +13,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal'
 import PreviewModal from '@/components/ui/PreviewModal'
 import Card from '@/components/ui/Card'
 import ActivityLog from '@/components/admin/ActivityLog'
+import IdleTimeoutSetting from '@/components/admin/IdleTimeoutSetting'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import { filterVehicles } from '@/lib/vehicleSearch'
@@ -1725,6 +1726,8 @@ export default function AdminModule() {
                                 </button>
                             }
                         />
+
+                        <IdleTimeoutSetting />
 
                         <div className="flex flex-wrap gap-2 mb-6">
                             {ROLE_FILTERS.map((roleKey) => (

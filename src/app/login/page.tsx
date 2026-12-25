@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useTheme } from '@/lib/theme'
 import Link from 'next/link'
@@ -8,6 +8,7 @@ import Icon from '@/components/ui/Icon'
 import { stageColor } from '@/lib/stageColors'
 import { STATUS_ORDER } from '@/lib/vehicleFilters'
 import { PUBLIC_SIGNUP_ENABLED } from '@/lib/features'
+import { markActivity } from '@/services/sessionService'
 
 type Toast = {
     message: string
@@ -22,6 +23,14 @@ export default function LoginPage() {
     const { setTheme, isDark } = useTheme()
 
     const supabase = createClient()
+
+    // Set when the inactivity timer ended the session.
+    const [timedOut, setTimedOut] = useState(false)
+    useEffect(() => {
+        // The address is only known in the browser, after the page has loaded.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setTimedOut(new URLSearchParams(window.location.search).get('signed_out') === 'idle')
+    }, [])
 
     function showToast(message: string, type: 'success' | 'error') {
         setToast({ message, type })
@@ -71,6 +80,9 @@ export default function LoginPage() {
             setLoading(false)
             return
         }
+
+        // Restarts the inactivity timer, which still holds the time of the previous session.
+        markActivity()
 
         // The last_login stamp (server-side, service role) lets the admin/manager staff
         // lists show a real "Last login". It runs alongside the role check so it does
@@ -138,6 +150,12 @@ export default function LoginPage() {
             <div className="flex flex-1 items-start justify-center px-6 py-8 lg:items-center">
             <div className={`max-w-sm w-full ${cardClass}`}>
                 <h2 className="mb-6 text-xl font-semibold">Sign in with your staff account</h2>
+
+                {timedOut && (
+                    <p role="status" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                        You were signed out because there was no activity. Sign in to continue.
+                    </p>
+                )}
 
                 <form onSubmit={handleLogin} className="space-y-4">
                     <div>

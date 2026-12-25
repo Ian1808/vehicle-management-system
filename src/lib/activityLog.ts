@@ -4,6 +4,7 @@
 import { INSPECTION_RESULT_LABELS, LOSS_TYPE_LABELS } from './berDetails'
 import { documentLabel } from './documentCategories'
 import { extraPhotoGroup, extraPhotoLabel } from './extraPhotos'
+import { timeoutLabel } from './idleTimeout'
 import { PHOTO_CATEGORIES } from './photoCategories'
 import { ROLE_OPTIONS } from './roles'
 import { STATUS_LABELS } from './vehicleFilters'
@@ -31,11 +32,11 @@ export const ACTIVITY_AREAS: { value: string; label: string; tables: string[] }[
     { value: 'vehicles', label: 'Vehicles', tables: ['vehicles', 'vehicle_ber_details'] },
     { value: 'files', label: 'Photos and documents', tables: ['vehicle_media', 'stored_files'] },
     { value: 'jobs', label: 'Third-party jobs', tables: ['vehicle_assignments'] },
-    { value: 'staff', label: 'Staff accounts and sign-ins', tables: ['users'] },
+    { value: 'staff', label: 'Staff accounts, sign-ins and sign-outs', tables: ['users'] },
     {
         value: 'settings',
-        label: 'Companies, panels and banks',
-        tables: ['companies', 'banks', 'insurance_panels'],
+        label: 'Companies, panels, banks and settings',
+        tables: ['companies', 'banks', 'insurance_panels', 'app_settings'],
     },
 ]
 
@@ -48,6 +49,7 @@ const THINGS: Record<string, string> = {
     banks: 'bank',
     insurance_panels: 'insurance panel',
     stored_files: 'stored file',
+    app_settings: 'app settings',
 }
 
 const PHOTO_STAGES: Record<string, string> = {
@@ -70,6 +72,7 @@ const FIELD_LABELS: Record<string, string> = {
     media_type: 'Type',
     accepts_ber: 'Accepts BER',
     login_email: 'Login email',
+    idle_timeout_minutes: 'Sign out after no activity',
     insurer_papers_date: 'Insurer’s papers received',
 }
 
@@ -103,6 +106,9 @@ export function describeActivity(entry: ActivityEntry): string {
     const fields = Object.keys(changes)
 
     if (action === 'sign_in') return 'Signed in'
+    if (action === 'sign_out') return 'Signed out'
+    if (action === 'sign_out_idle') return 'Signed out after no activity'
+    if (action === 'exit_login_as') return 'Left this account after “Log in as”'
     if (action === 'password') return 'Password changed'
     if (action === 'impersonate') return 'Opened this account with “Log in as”'
     if (action === 'remove_account') return 'Asked to remove staff account'
@@ -162,6 +168,7 @@ export function fieldLabel(field: string): string {
 
 /** `names` maps staff and company ids to their names. */
 export function formatValue(field: string, value: unknown, names: Record<string, string> = {}): string {
+    if (field === 'idle_timeout_minutes') return timeoutLabel(typeof value === 'number' ? value : null)
     if (value === null || value === undefined || value === '') return 'empty'
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
     if (typeof value === 'object') return JSON.stringify(value)
