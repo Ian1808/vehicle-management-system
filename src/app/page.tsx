@@ -9,6 +9,7 @@ import FrontDeskModule from '@/modules/FrontDeskModule'
 import TechnicianModule from '@/modules/TechnicianModule'
 import AdminModule from '@/modules/AdminModule'
 import ManagerDashboardModule, { type ManagerView } from '@/modules/ManagerDashboardModule'
+import ManagerActivityModule from '@/modules/ManagerActivityModule'
 import ManagerPanelBanksModule from '@/modules/ManagerPanelBanksModule'
 import Icon, { type IconName } from '@/components/ui/Icon'
 import AppShell, { ShellNav } from '@/components/ui/AppShell'
@@ -24,7 +25,7 @@ const ROLE_MODULES: Record<string, string> = {
 
 const ALLOWED_TABS: Record<string, string[]> = {
     admin: ['admin'], // Admin works from the Admin page only; "Log in as" in Users lets them preview other modules
-    manager: ['manager', 'vehicles', 'staff', 'settings'],
+    manager: ['manager', 'vehicles', 'staff', 'settings', 'activity'],
     front_desk: ['frontdesk'],
     technician: ['technician'],
 }
@@ -35,6 +36,7 @@ const TAB_META: Record<string, { label: string; icon: IconName }> = {
     vehicles: { label: 'Vehicles', icon: 'car' },
     staff: { label: 'Staff', icon: 'users' },
     settings: { label: 'Panels and banks', icon: 'bank' },
+    activity: { label: 'Activity', icon: 'clock' },
     frontdesk: { label: 'Vehicles', icon: 'car' },
     technician: { label: 'My jobs', icon: 'wrench' },
 }
@@ -264,6 +266,7 @@ export default function MainDashboard() {
                 {tab === 'admin' && <AdminModule />}
                 {tab in MANAGER_VIEWS && <ManagerDashboardModule key={tab} view={MANAGER_VIEWS[tab]} onNavigate={selectTab} />}
                 {tab === 'settings' && <ManagerPanelBanksModule />}
+                {tab === 'activity' && <ManagerActivityModule />}
                 {tab === 'frontdesk' && <FrontDeskModule />}
                 {tab === 'technician' && <TechnicianModule />}
             </AppShell>
