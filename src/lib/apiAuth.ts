@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
+import { auditHeaders } from './auditActor'
 
 // Shared session helper for API routes.
 //
@@ -12,6 +13,11 @@ import { NextResponse } from 'next/server'
 
 /** Returns the signed-in user from the request cookies, or null. */
 export async function getSessionUser() {
+    return (await getSessionCaller())?.user ?? null
+}
+
+/** The signed-in user, plus the headers that name them in the activity log. */
+export async function getSessionCaller() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
     if (!url || !anonKey) return null
@@ -31,7 +37,11 @@ export async function getSessionUser() {
     const {
         data: { user },
     } = await client.auth.getUser()
-    return user ?? null
+    if (!user) return null
+
+    // getUser() has just verified this token with Supabase.
+    const { data } = await client.auth.getSession()
+    return { user, headers: auditHeaders(user.id, data.session?.access_token) }
 }
 
 /** Standard 401 body for routes that require a session. */

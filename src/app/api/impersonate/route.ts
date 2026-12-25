@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
+import { getSessionCaller, unauthorizedResponse } from '@/lib/apiAuth'
+import { isAuditLogMissing, sessionIdOf } from '@/lib/auditActor'
 
 // Admin impersonation ("Log in as this user").
 //
 // Flow:
 //   1. The caller must be signed in AND be an in-house 'admin'.
 //   2. The server (service-role client, bypasses RLS) mints a magic-link token
-//      for the target user — no email is sent; the token is returned directly.
-//   3. The client exchanges it with supabase.auth.verifyOtp, which swaps this
-//      browser onto the target user's session.
-//   4. The admin's own session was backed up in localStorage before the swap,
+//      for the target user — no email is sent — and exchanges it for a session.
+//   3. The session is tied to the admin in the activity log BEFORE the browser
+//      receives it, so everything done with it also names the admin.
+//   4. The client swaps this browser onto that session with setSession.
+//   5. The admin's own session was backed up in localStorage before the swap,
 //      so "Exit impersonation" restores it via setSession.
 //
 // The service-role key must NEVER reach the browser: it lives only in
@@ -36,38 +37,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'bad_request', message: 'user_id is required' }, { status: 400 })
     }
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const cookieStore = await cookies()
-    const caller = createServerClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-        cookies: {
-            getAll() {
-                return cookieStore.getAll()
-            },
-            setAll() {
-                // One-shot route — refreshed cookies need not be persisted here.
-            },
-        },
-    })
-    const {
-        data: { user: callerUser },
-        error: callerError,
-    } = await caller.auth.getUser()
-    if (callerError || !callerUser) {
-        return NextResponse.json(
-            { error: 'unauthorized', message: 'You must be signed in.' },
-            { status: 401 }
-        )
-    }
+    const caller = await getSessionCaller()
+    if (!caller) return unauthorizedResponse()
 
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
     const admin = createClient(url, serviceKey, {
         auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers: caller.headers },
     })
 
     // Caller must be an in-house admin.
     const { data: callerProfile } = await admin
         .from('users')
         .select('role')
-        .eq('id', callerUser.id)
+        .eq('id', caller.user.id)
         .maybeSingle()
     if (callerProfile?.role !== 'admin') {
         return NextResponse.json(
@@ -105,7 +88,6 @@ export async function POST(req: NextRequest) {
         type: 'magiclink',
         email: target.email,
     })
-    // The SDK exposes this as hashed_token; the client's verifyOtp({ type: 'magiclink', token_hash }) consumes it.
     if (linkError || !linkData?.properties?.hashed_token) {
         return NextResponse.json(
             { error: 'link_failed', message: linkError?.message || 'Could not generate impersonation link.' },
@@ -113,13 +95,40 @@ export async function POST(req: NextRequest) {
         )
     }
 
-    return NextResponse.json({
-        token_hash: linkData.properties.hashed_token,
-        user: {
-            id: target.id,
-            email: target.email,
-            full_name: target.full_name,
-            username: target.username,
-        },
+    const signIn = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+        auth: { autoRefreshToken: false, persistSession: false },
     })
+    const { data: verified, error: verifyError } = await signIn.auth.verifyOtp({
+        type: 'magiclink',
+        token_hash: linkData.properties.hashed_token,
+    })
+    const session = verified?.session
+    if (verifyError || !session) {
+        return NextResponse.json(
+            { error: 'link_failed', message: verifyError?.message || 'Could not open that account.' },
+            { status: 500 }
+        )
+    }
+
+    const { error: auditError } = await admin.rpc('audit_server_action', {
+        p_action: 'impersonate',
+        p_target: target.id,
+        p_session: sessionIdOf(session.access_token),
+    })
+    if (auditError && !isAuditLogMissing(auditError)) {
+        console.error('[impersonate] activity log failed', { userId: target.id, message: auditError.message })
+        await signIn.auth.signOut({ scope: 'local' })
+        return NextResponse.json(
+            {
+                error: 'audit_failed',
+                message: 'Could not record this in the activity log, so the account was not opened.',
+            },
+            { status: 500 }
+        )
+    }
+
+    return NextResponse.json(
+        { access_token: session.access_token, refresh_token: session.refresh_token },
+        { headers: { 'Cache-Control': 'no-store' } }
+    )
 }
