@@ -14,7 +14,7 @@ export default function Card({ isDark, children, className = '', onClick }: Card
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
             onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } } : undefined}
-            className={`border rounded-3xl ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'} ${className}`}
+            className={`border rounded-xl ${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-white border-zinc-200'} ${className}`}
         >
             {children}
         </div>

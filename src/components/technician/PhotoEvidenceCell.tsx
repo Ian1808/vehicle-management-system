@@ -1,9 +1,10 @@
 "use client"
 
+import Icon from '@/components/ui/Icon'
 import PhotoThumb from '@/components/ui/PhotoThumb'
 
 type PhotoEvidenceCellProps = {
-    isDark: boolean
+    label: string
     phase: 'before' | 'after'
     isCaptured: boolean
     photoUrl?: string
@@ -14,45 +15,67 @@ type PhotoEvidenceCellProps = {
     inputId: string
 }
 
-export default function PhotoEvidenceCell({ isDark, phase, isCaptured, photoUrl, readonly = false, onView, onRemove, onFileChange, inputId }: PhotoEvidenceCellProps) {
-    const phaseTitle = phase === 'before' ? 'Before Repair' : 'After Repair'
-    const phaseColor = phase === 'before' ? 'text-amber-400' : 'text-blue-400'
+const ICON_BUTTON =
+    'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100 focus-within:outline-2 focus-within:outline-brand-500 dark:text-zinc-400 dark:hover:bg-zinc-800'
+
+/**
+ * One angle in the photo checklist: what to shoot, whether it is done, and one
+ * obvious button. Taking the photo is the main action; picking an existing file
+ * is the quieter icon beside it. Inputs stay in the tab order (sr-only, not hidden).
+ */
+export default function PhotoEvidenceCell({ label, phase, isCaptured, photoUrl, readonly = false, onView, onRemove, onFileChange, inputId }: PhotoEvidenceCellProps) {
+    const spoken = `${label} (${phase} repair)`
 
     return (
-        <div className={`border rounded-2xl p-4 flex flex-col justify-between ${isDark ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-white'}`}>
-            <div>
-                <p className={`text-[11px] font-bold uppercase ${phaseColor} mb-1`}>{phaseTitle}</p>
-                <p className={`text-[11px] mb-3 font-semibold ${isCaptured ? 'text-emerald-400' : 'text-slate-500'}`}>{isCaptured ? '✓ Captured' : 'Pending'}</p>
-            </div>
-            <div className="space-y-2">
-                {isCaptured && (photoUrl ? (
-                    <PhotoThumb url={photoUrl} alt={`${phaseTitle} photo`} onClick={onView} className="h-32 sm:h-40" />
+        <li className="flex min-h-[72px] items-center gap-3 border-b border-zinc-200 py-2 dark:border-zinc-800">
+            <div className="w-20 shrink-0">
+                {isCaptured && photoUrl ? (
+                    <PhotoThumb url={photoUrl} alt={`${spoken} photo`} onClick={onView} className="h-14" />
                 ) : (
-                    <button onClick={onView} className={`w-full py-2 rounded-lg text-xs font-bold border cursor-pointer ${phase === 'before'
-                        ? (isDark ? 'bg-slate-900 text-emerald-400 border-slate-700' : 'bg-white text-emerald-600 border-slate-200')
-                        : (isDark ? 'bg-slate-900 text-blue-400 border-slate-700' : 'bg-white text-blue-600 border-slate-200')
-                        }`}>
-                        View Photo
-                    </button>
-                ))}
-                {!readonly && isCaptured && (
-                    <button onClick={onRemove} className={`w-full py-2 rounded-lg text-xs font-bold border cursor-pointer ${isDark ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-rose-50 text-rose-600 border-rose-200'}`}>
-                        Remove
-                    </button>
-                )}
-                {!readonly && (
-                    <div className="grid grid-cols-2 gap-2">
-                        <label htmlFor={inputId} className="block text-center py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer shadow">
-                            {isCaptured ? 'Retake' : 'Upload'}
-                        </label>
-                        <input id={inputId} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
-                        <label htmlFor={`${inputId}-cam`} className={`block text-center py-2 rounded-lg text-xs font-bold text-white cursor-pointer shadow ${isDark ? 'bg-slate-700 hover:bg-slate-600' : 'bg-slate-600 hover:bg-slate-500'}`}>
-                            📷 {isCaptured ? 'Retake' : 'Take Photo'}
-                        </label>
-                        <input id={`${inputId}-cam`} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFileChange} />
+                    <div className="grid h-14 place-items-center rounded-lg border border-dashed border-zinc-400 text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
+                        <Icon name="camera" className="h-5 w-5" />
                     </div>
                 )}
             </div>
-        </div>
+            <div className="min-w-0 flex-1">
+                <p className={`text-base leading-snug ${isCaptured ? 'font-medium' : 'font-semibold'}`}>{label}</p>
+                {isCaptured ? (
+                    <p className="text-sm text-emerald-700 dark:text-emerald-400"><Icon name="check" /> Taken</p>
+                ) : (
+                    readonly && <p className="text-sm text-zinc-500 dark:text-zinc-400">Not taken</p>
+                )}
+            </div>
+            {!readonly && (
+                <div className="flex shrink-0 items-center">
+                    <label className={ICON_BUTTON} title={isCaptured ? 'Replace with a file' : 'Upload a file'}>
+                        <Icon name="upload" className="h-5 w-5" />
+                        <input id={inputId} type="file" accept="image/*" aria-label={`Upload ${spoken}`} className="sr-only" onChange={onFileChange} />
+                    </label>
+                    {isCaptured && (
+                        <button type="button" onClick={onRemove} aria-label={`Remove ${spoken}`} title="Remove" className={ICON_BUTTON}>
+                            <Icon name="trash" className="h-5 w-5" />
+                        </button>
+                    )}
+                    <label
+                        className={`ml-1 grid min-h-11 cursor-pointer place-items-center rounded-lg px-4 text-[15px] font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-500 ${
+                            isCaptured
+                                ? 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                                : 'bg-brand-100 text-brand-700 hover:bg-brand-200 dark:bg-brand-900 dark:text-brand-100 dark:hover:bg-brand-800'
+                        }`}
+                    >
+                        {isCaptured ? 'Retake' : 'Take'}
+                        <input
+                            id={`${inputId}-cam`}
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            aria-label={`${isCaptured ? 'Retake' : 'Take'} ${spoken}`}
+                            className="sr-only"
+                            onChange={onFileChange}
+                        />
+                    </label>
+                </div>
+            )}
+        </li>
     )
 }

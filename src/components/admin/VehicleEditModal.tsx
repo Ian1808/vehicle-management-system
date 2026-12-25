@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from 'react'
+import Icon from '@/components/ui/Icon'
 
 export type VehicleEditPayload = {
     plate_number: string
@@ -46,9 +47,9 @@ export default function VehicleEditModal({ vehicle, isDark, onClose, onSave }: V
 
     if (!vehicle) return null
 
-    const bgClass = isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
-    const inputBgClass = isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
-    const labelClass = isDark ? 'text-slate-400' : 'text-slate-600'
+    const bgClass = isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'
+    const inputBgClass = isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+    const labelClass = isDark ? 'text-zinc-400' : 'text-zinc-600'
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault()
@@ -69,58 +70,58 @@ export default function VehicleEditModal({ vehicle, isDark, onClose, onSave }: V
     }
 
     return (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`border rounded-3xl shadow-2xl max-w-lg w-full p-8 max-h-[90vh] overflow-y-auto ${bgClass}`}>
+        <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className={`border rounded-xl shadow-xl max-w-lg w-full p-8 max-h-[90vh] overflow-y-auto ${bgClass}`}>
                 <div className="flex justify-between items-center mb-6">
-                    <h3 className="text-xl font-extrabold">✏️ Edit Vehicle — {vehicle.plate_number}</h3>
-                    <button type="button" onClick={onClose} className={`rounded-full w-8 h-8 flex items-center justify-center font-bold text-lg cursor-pointer ${isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-600 hover:text-slate-900'}`}>&times;</button>
+                    <h3 className="text-xl font-semibold">Edit Vehicle — {vehicle.plate_number}</h3>
+                    <button type="button" onClick={onClose} className={`rounded-full w-8 h-8 flex items-center justify-center font-semibold text-lg cursor-pointer ${isDark ? 'bg-zinc-800 text-zinc-400 hover:text-white' : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'}`}>&times;</button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Plate Number *</label>
-                            <input type="text" required value={plate} onChange={(e) => setPlate(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium uppercase ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Plate Number *</label>
+                            <input type="text" required value={plate} onChange={(e) => setPlate(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Chassis Number (VIN) *</label>
-                            <input type="text" required value={chassis} onChange={(e) => setChassis(e.target.value.toUpperCase())} className={`w-full border rounded-xl p-3 text-xs font-medium uppercase ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Chassis Number (VIN) *</label>
+                            <input type="text" required value={chassis} onChange={(e) => setChassis(e.target.value.toUpperCase())} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                     </div>
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Make / Model / Year *</label>
-                        <input type="text" required value={makeModelYear} onChange={(e) => setMakeModelYear(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Make / Model / Year *</label>
+                        <input type="text" required value={makeModelYear} onChange={(e) => setMakeModelYear(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                     </div>
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Insurance Panel</label>
-                        <input type="text" placeholder="e.g. Allianz General" value={insurancePanel} onChange={(e) => setInsurancePanel(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Insurance Panel</label>
+                        <input type="text" placeholder="e.g. Allianz General" value={insurancePanel} onChange={(e) => setInsurancePanel(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                     </div>
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Bank</label>
-                        <input type="text" placeholder="e.g. Maybank" value={bankName} onChange={(e) => setBankName(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Bank</label>
+                        <input type="text" placeholder="e.g. Maybank" value={bankName} onChange={(e) => setBankName(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Intake Cost (RM)</label>
-                            <input type="number" step="0.01" placeholder="0.00" value={intakeCost} onChange={(e) => setIntakeCost(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Intake Cost (RM)</label>
+                            <input type="number" step="0.01" placeholder="0.00" value={intakeCost} onChange={(e) => setIntakeCost(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Market Value (RM)</label>
-                            <input type="number" step="0.01" placeholder="0.00" value={marketValue} onChange={(e) => setMarketValue(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Market Value (RM)</label>
+                            <input type="number" step="0.01" placeholder="0.00" value={marketValue} onChange={(e) => setMarketValue(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Repair Cost (RM)</label>
-                            <input type="number" step="0.01" placeholder="0.00" value={repairCost} onChange={(e) => setRepairCost(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Repair Cost (RM)</label>
+                            <input type="number" step="0.01" placeholder="0.00" value={repairCost} onChange={(e) => setRepairCost(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                     </div>
 
-                    <div className={`flex justify-end gap-3 pt-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                        <button type="button" onClick={onClose} className={`px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>Cancel</button>
-                        <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer shadow-lg shadow-purple-500/20 disabled:opacity-50">
+                    <div className={`flex justify-end gap-3 pt-4 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
+                        <button type="button" onClick={onClose} className={`px-5 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'}`}>Cancel</button>
+                        <button type="submit" disabled={saving} className="px-6 py-2.5 rounded-lg text-[13px] font-semibold bg-brand-600 hover:bg-brand-500 text-white cursor-pointer disabled:opacity-50">
                             {saving ? 'Saving…' : 'Save Changes'}
                         </button>
                     </div>

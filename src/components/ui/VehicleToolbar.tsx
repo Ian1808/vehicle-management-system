@@ -1,5 +1,6 @@
 "use client"
 
+import Icon from '@/components/ui/Icon'
 import {
     activeFilterCount,
     DEFAULT_VEHICLE_FILTERS,
@@ -12,7 +13,6 @@ import {
 } from '@/lib/vehicleFilters'
 
 type VehicleToolbarProps = {
-    isDark: boolean
     vehicles: FilterableVehicle[]
     query: string
     onQueryChange: (value: string) => void
@@ -20,31 +20,11 @@ type VehicleToolbarProps = {
     onFiltersChange: (next: VehicleFilters) => void
     shown: number
     total: number
-    accent?: 'blue' | 'purple' | 'emerald'
     placeholder?: string
-    className?: string
 }
 
-const ACCENTS = {
-    blue: {
-        ring: 'focus:border-blue-500 focus:ring-blue-500/30',
-        text: 'text-blue-500',
-        chip: 'bg-blue-600 text-white',
-    },
-    purple: {
-        ring: 'focus:border-purple-500 focus:ring-purple-500/30',
-        text: 'text-purple-400',
-        chip: 'bg-purple-600 text-white',
-    },
-    emerald: {
-        ring: 'focus:border-emerald-500 focus:ring-emerald-500/30',
-        text: 'text-emerald-400',
-        chip: 'bg-emerald-600 text-white',
-    },
-} as const
-
+/** Stage counts that double as filters, plus search and sort. Used above every vehicle list. */
 export default function VehicleToolbar({
-    isDark,
     vehicles,
     query,
     onQueryChange,
@@ -52,118 +32,96 @@ export default function VehicleToolbar({
     onFiltersChange,
     shown,
     total,
-    accent = 'blue',
     placeholder = 'Search plate, model, VIN, panel…',
-    className = '',
 }: VehicleToolbarProps) {
-    const tone = ACCENTS[accent]
-    const statuses = statusOptionsFor(vehicles)
-    const active = activeFilterCount(filters)
-
-    const fieldBase = `h-10 w-full rounded-xl border text-[11.5px] font-bold outline-none transition-all focus:ring-2 ${tone.ring} ${
-        isDark
-            ? 'bg-slate-950 border-slate-700 text-white placeholder:text-slate-500'
-            : 'bg-white border-slate-200 text-slate-800 placeholder:text-slate-400'
-    }`
+    const tiles = [
+        { key: 'all', label: 'All vehicles', count: total },
+        ...statusOptionsFor(vehicles).map((status) => ({
+            key: status,
+            label: statusChipLabel(status),
+            count: vehicles.filter((v) => v.status === status).length,
+        })),
+    ]
+    const field =
+        'h-11 rounded-lg border border-zinc-400 bg-white text-[15px] text-zinc-900 placeholder:text-zinc-500 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-400'
 
     return (
-        <div
-            className={`mb-5 rounded-2xl border p-2.5 sm:p-3 ${
-                isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white shadow-sm'
-            } ${className}`}
-        >
-            {/* Search */}
-            <div className="relative">
-                <span
-                    className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
-                    aria-hidden="true"
-                >
-                    🔍
-                </span>
-                <input
-                    type="text"
-                    role="searchbox"
-                    aria-label="Search vehicles"
-                    value={query}
-                    onChange={(event) => onQueryChange(event.target.value)}
-                    placeholder={placeholder}
-                    className={`${fieldBase} pl-9 pr-9`}
-                />
-                {query.length > 0 && (
-                    <button
-                        type="button"
-                        onClick={() => onQueryChange('')}
-                        aria-label="Clear search"
-                        className={`absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                            isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-                        }`}
-                    >
-                        ✕
-                    </button>
-                )}
+        <div className="mb-5 space-y-3">
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0">
+                {tiles.map((tile) => {
+                    const on = filters.status === tile.key
+                    return (
+                        <button
+                            key={tile.key}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => onFiltersChange({ ...filters, status: tile.key })}
+                            className={`min-w-28 flex-1 cursor-pointer whitespace-nowrap rounded-[10px] border px-3.5 py-2.5 text-left transition-colors ${
+                                on
+                                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                                    : 'border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500'
+                            }`}
+                        >
+                            <span className="block text-[22px] font-semibold leading-tight">{tile.count}</span>
+                            <span
+                                className={`text-[13px] ${on ? 'text-zinc-200 dark:text-zinc-700' : 'text-zinc-600 dark:text-zinc-400'}`}
+                            >
+                                {tile.label}
+                            </span>
+                        </button>
+                    )
+                })}
             </div>
 
-            {/* Status + sort dropdowns, count/reset beside them on wide screens */}
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-                    <div className="relative sm:w-52">
-                        <select
-                            aria-label="Filter by status"
-                            value={filters.status}
-                            onChange={(e) => onFiltersChange({ ...filters, status: e.target.value })}
-                            className={`${fieldBase} appearance-none cursor-pointer pl-3 pr-7`}
-                        >
-                            <option value="all">Status: All ({total})</option>
-                            {statuses.map((status) => (
-                                <option key={status} value={status}>
-                                    Status: {statusChipLabel(status)} ({vehicles.filter((v) => v.status === status).length})
-                                </option>
-                            ))}
-                        </select>
-                        <span
-                            className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
-                            aria-hidden="true"
-                        >
-                            ▼
-                        </span>
-                    </div>
-
-                    <div className="relative sm:w-52">
-                        <select
-                            aria-label="Sort vehicles"
-                            value={filters.sort}
-                            onChange={(e) => onFiltersChange({ ...filters, sort: e.target.value as SortKey })}
-                            className={`${fieldBase} appearance-none cursor-pointer pl-3 pr-7`}
-                        >
-                            {SORT_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-                        <span
-                            className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
-                            aria-hidden="true"
-                        >
-                            ▼
-                        </span>
-                    </div>
-                </div>
-
-                <div className={`flex w-full items-center justify-between gap-3 text-[11px] font-bold sm:ml-auto sm:w-auto sm:justify-end ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    <span>
-                        Showing <span className={tone.text}>{shown}</span> of {total}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                <div className="relative min-w-0 flex-[1_1_240px] sm:max-w-md">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400">
+                        <Icon name="search" className="h-[18px] w-[18px]" />
                     </span>
-                    {active > 0 && (
+                    <input
+                        type="text"
+                        role="searchbox"
+                        aria-label="Search vehicles"
+                        value={query}
+                        onChange={(event) => onQueryChange(event.target.value)}
+                        placeholder={placeholder}
+                        className={`${field} w-full pl-10 pr-11`}
+                    />
+                    {query.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => onQueryChange('')}
+                            aria-label="Clear search"
+                            className="absolute right-0 top-0 grid h-11 w-11 cursor-pointer place-items-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                        >
+                            <Icon name="close" className="h-4 w-4" />
+                        </button>
+                    )}
+                </div>
+                <select
+                    aria-label="Sort vehicles"
+                    value={filters.sort}
+                    onChange={(e) => onFiltersChange({ ...filters, sort: e.target.value as SortKey })}
+                    className={`${field} min-w-0 flex-[1_1_150px] cursor-pointer px-3 sm:flex-none`}
+                >
+                    {SORT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 sm:ml-auto">
+                    Showing {shown} of {total}
+                    {activeFilterCount(filters) > 0 && (
                         <button
                             type="button"
                             onClick={() => onFiltersChange(DEFAULT_VEHICLE_FILTERS)}
-                            className={`shrink-0 underline underline-offset-2 cursor-pointer ${tone.text}`}
+                            className="ml-3 cursor-pointer font-medium text-brand-600 underline underline-offset-2 dark:text-brand-300"
                         >
                             Reset
                         </button>
                     )}
-                </div>
+                </p>
             </div>
         </div>
     )

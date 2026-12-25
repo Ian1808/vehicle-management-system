@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import BankModal, { type BankPayload, type BankRecord } from '@/components/admin/BankModal'
 import InsurancePanelModal, { type InsurancePanelPayload, type InsurancePanelRecord } from '@/components/admin/InsurancePanelModal'
+import Icon from '@/components/ui/Icon'
 
 type ToastState = { message: string; type: 'success' | 'error' } | null
 
@@ -244,16 +245,16 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
         }
     }
 
-    const bankActionClass = `px-3 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${isDark ? 'text-slate-300 bg-slate-800 hover:bg-slate-700 border-slate-700' : 'text-slate-600 bg-slate-100 hover:bg-slate-200 border-slate-200'}`
-    const dangerActionClass = `px-3 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${isDark ? 'text-rose-300 bg-rose-950/40 hover:bg-rose-900/50 border-rose-900/60' : 'text-rose-600 bg-rose-50 hover:bg-rose-100 border-rose-200'}`
+    const bankActionClass = `px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${isDark ? 'text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border-zinc-700' : 'text-zinc-600 bg-zinc-100 hover:bg-zinc-200 border-zinc-200'}`
+    const dangerActionClass = `px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${isDark ? 'text-rose-300 bg-rose-950/40 hover:bg-rose-900/50 border-rose-900/60' : 'text-rose-600 bg-rose-50 hover:bg-rose-100 border-rose-200'}`
 
     const companySelector = isAdminView ? (
         <div className="flex items-center gap-2">
-            <span className={`text-[11px] font-extrabold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>👁️ Viewing:</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}><Icon name="eye" /> Viewing:</span>
             <select
                 value={viewCompanyId || ''}
                 onChange={(e) => handleCompanyChange(e.target.value)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-700'}`}
+                className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-white border-zinc-200 text-zinc-700'}`}
             >
                 {companies.length === 0 && <option value="">No companies</option>}
                 {companies.map((c) => (
@@ -264,13 +265,13 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
     ) : undefined
 
     return (
-        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}transition-colors duration-200 ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}transition-colors duration-200 ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
                 <SectionHeading
                     isDark={isDark}
-                    title={isAdminView ? `Panel Banks & Insurance — ${companyName || 'Select a company'}` : `Panel Banks & Insurance — ${companyName || 'My Company'}`}
+                    title={isAdminView ? `Panels and banks: ${companyName || 'Select a company'}` : 'Panels and banks'}
                     subtitle={isAdminView
                         ? 'Admin preview (read-only). Each company\'s manager decides their own panels — manage them from their accounts, or see everything across companies in Admin Hub → Banks & Insurance.'
                         : "Decide which banks accept BER / Refinance cases and which insurance panels your company works with. These apply to your company only — the admin can see all companies' panels."}
@@ -287,11 +288,11 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
                     <>
                         {/* ---- Panel Banks ---- */}
                         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <h3 className={`text-sm font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>🏦 Panel Banks ({banks.length})</h3>
+                            <h3 className={`text-sm font-semibold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>Panel Banks ({banks.length})</h3>
                             {!isAdminView && (
                                 <button
                                     onClick={() => { setEditingBank(null); setShowBankModal(true) }}
-                                    className="bg-purple-600 hover:bg-purple-500 text-white px-5 py-2.5 rounded-2xl text-xs font-bold shadow-lg transition-all cursor-pointer"
+                                    className="bg-brand-600 hover:bg-brand-500 text-white px-5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer"
                                 >
                                     + Add Bank
                                 </button>
@@ -303,18 +304,18 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
                                 {banks.map((b) => (
-                                    <Card key={b.id} isDark={isDark} className="p-6 flex flex-col justify-between shadow-xl">
+                                    <Card key={b.id} isDark={isDark} className="p-6 flex flex-col justify-between">
                                         <div>
-                                            <h4 className={`text-lg font-black tracking-tight mb-3 ${isDark ? 'text-white' : 'text-slate-900'}`}>{b.bank_name}</h4>
+                                            <h4 className={`text-lg font-semibold tracking-tight mb-3 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{b.bank_name}</h4>
                                             <div className="flex flex-wrap gap-2 mb-4">
-                                                <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${b.accepts_ber ? 'bg-emerald-950 text-emerald-300 border-emerald-800/60' : isDark ? 'bg-slate-900 text-slate-500 border-slate-800' : 'bg-slate-100 text-slate-400 border-slate-200'}`}>
-                                                    {b.accepts_ber ? '✓ Accepts BER' : '✗ No BER'}
+                                                <span className={`px-3 py-1 rounded-md text-xs font-semibold border ${b.accepts_ber ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800/60' : isDark ? 'bg-zinc-900 text-zinc-500 border-zinc-800' : 'bg-zinc-100 text-zinc-500 dark:text-zinc-400 border-zinc-200'}`}>
+                                                    {b.accepts_ber ? 'Accepts BER' : 'No BER'}
                                                 </span>
-                                                <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${b.accepts_refinance ? 'bg-blue-950 text-blue-300 border-blue-800/60' : isDark ? 'bg-slate-900 text-slate-500 border-slate-800' : 'bg-slate-100 text-slate-400 border-slate-200'}`}>
-                                                    {b.accepts_refinance ? '✓ Accepts Refinance' : '✗ No Refinance'}
+                                                <span className={`px-3 py-1 rounded-md text-xs font-semibold border ${b.accepts_refinance ? 'bg-brand-50 text-brand-800 border-brand-200 dark:bg-brand-950 dark:text-brand-300 dark:border-brand-800/60' : isDark ? 'bg-zinc-900 text-zinc-500 border-zinc-800' : 'bg-zinc-100 text-zinc-500 dark:text-zinc-400 border-zinc-200'}`}>
+                                                    {b.accepts_refinance ? 'Accepts Refinance' : 'No Refinance'}
                                                 </span>
                                             </div>
-                                            <p className={`text-xs font-medium p-3 rounded-2xl border mb-6 ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                            <p className={`text-[13px] font-medium p-3 rounded-xl border mb-6 ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-600'}`}>
                                                 {b.notes || 'No specific notes recorded.'}
                                             </p>
                                         </div>
@@ -338,11 +339,11 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
 
                         {/* ---- Insurance Panels ---- */}
                         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <h3 className={`text-sm font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>🛡️ Insurance Panels ({insurancePanels.length})</h3>
+                            <h3 className={`text-sm font-semibold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>Insurance Panels ({insurancePanels.length})</h3>
                             {!isAdminView && (
                                 <button
                                     onClick={() => { setEditingInsurance(null); setShowInsuranceModal(true) }}
-                                    className="bg-purple-600 hover:bg-purple-500 text-white px-5 py-2.5 rounded-2xl text-xs font-bold shadow-lg transition-all cursor-pointer"
+                                    className="bg-brand-600 hover:bg-brand-500 text-white px-5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer"
                                 >
                                     + Add Insurance Panel
                                 </button>
@@ -354,13 +355,13 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                                 {insurancePanels.map((p) => (
-                                    <Card key={p.id} isDark={isDark} className="p-6 flex flex-col justify-between shadow-xl">
+                                    <Card key={p.id} isDark={isDark} className="p-6 flex flex-col justify-between">
                                         <div>
                                             <div className="flex items-center gap-2 mb-3">
-                                                <span className="text-lg">🛡️</span>
-                                                <h4 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{p.name}</h4>
+                                                <span className="text-lg"><Icon name="shield" /></span>
+                                                <h4 className={`text-lg font-semibold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>{p.name}</h4>
                                             </div>
-                                            <p className={`text-xs font-medium p-3 rounded-2xl border mb-6 ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                            <p className={`text-[13px] font-medium p-3 rounded-xl border mb-6 ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-600'}`}>
                                                 {p.notes || 'No specific notes recorded.'}
                                             </p>
                                         </div>

@@ -30,6 +30,12 @@ import { getPhotoStageRules } from '@/lib/photoStages'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { ROLE_OPTIONS } from '@/lib/roles'
 import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
+import CountBars from '@/components/ui/CountBars'
+import Icon from '@/components/ui/Icon'
+import { ShellNav } from '@/components/ui/AppShell'
+import VehicleTable from '@/components/ui/VehicleTable'
+import Plate from '@/components/ui/Plate'
+import { StageStepper } from '@/components/ui/StageProgress'
 
 type Vehicle = {
     id: string
@@ -107,13 +113,13 @@ type ScanLogEntry = {
 }
 
 const TABS = [
-    { key: 'overview', icon: '📊', short: 'Overview', title: 'Central Overview' },
-    { key: 'vehicles', icon: '🚗', short: 'Vehicles', title: 'Vehicle Master Registry' },
-    { key: 'users', icon: '👥', short: 'Users', title: 'Staff & User Management' },
-    { key: 'companies', icon: '🏢', short: 'Companies', title: 'Companies' },
-    { key: 'banks', icon: '🏦', short: 'Banks', title: 'Banks & Insurance' },
-    { key: 'scanlogs', icon: '🔍', short: 'Scan Logs', title: 'OCR Scan Scores' },
-    { key: 'trash', icon: '🗑️', short: 'Trash', title: 'Trash / Recovery' },
+    { key: 'overview', icon: 'chart', short: 'Overview', title: 'Central Overview' },
+    { key: 'vehicles', icon: 'car', short: 'Vehicles', title: 'Vehicle Master Registry' },
+    { key: 'users', icon: 'users', short: 'Users', title: 'Staff & User Management' },
+    { key: 'companies', icon: 'building', short: 'Companies', title: 'Companies' },
+    { key: 'banks', icon: 'bank', short: 'Banks', title: 'Banks & Insurance' },
+    { key: 'scanlogs', icon: 'search', short: 'Scan Logs', title: 'OCR Scan Scores' },
+    { key: 'trash', icon: 'trash', short: 'Trash', title: 'Trash / Recovery' },
 ] as const
 
 // The Admin page is admin work only. To preview another module (manager,
@@ -137,8 +143,6 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function AdminModule() {
     const [activeTab, setActiveTab] = useState<'overview' | 'vehicles' | 'users' | 'companies' | 'banks' | 'scanlogs' | 'trash'>('overview')
-    // Accordion: when true, all section cards are collapsed and no content shows.
-    const [collapsed, setCollapsed] = useState(false)
     // Customizable sections: reorder + hide, persisted to localStorage.
     const [sectionOrder, setSectionOrder] = useState<string[]>(() => TABS.map(t => t.key))
     const [hiddenSections, setHiddenSections] = useState<string[]>([])
@@ -645,7 +649,7 @@ export default function AdminModule() {
         if (error) {
             showToast('Error overriding status: ' + error.message, 'error')
         } else {
-            showToast(`Status overridden to: ${newStatus.replace(/_/g, ' ').toUpperCase()}`, 'success')
+            showToast(`Status changed to ${STATUS_LABELS[newStatus] ?? newStatus}`, 'success')
             if (selectedVehicle) {
                 setSelectedVehicle({ ...selectedVehicle, status: newStatus })
             }
@@ -977,7 +981,6 @@ export default function AdminModule() {
         pending_photos: vehicles.filter(v => v.status === 'pending_before_photos' || v.status === 'pending_after_photos').length,
         completed: vehicles.filter(v => v.status === 'completed').length,
     }
-    const maxRoleCount = Math.max(1, ...Object.values(roleCounts).slice(0, 4))
     const companyRows = companies.map(c => {
         const cVehicles = vehicles.filter(v => v.company_id === c.id)
         const cUsers = users.filter(u => u.company_id === c.id)
@@ -1065,7 +1068,7 @@ export default function AdminModule() {
     }
 
     return (
-        <div className={`min-h-screen relative selection:bg-purple-500 selection:text-white ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <div className={`min-h-screen relative selection:bg-brand-500 selection:text-white ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             {confirmModal && (
@@ -1095,22 +1098,22 @@ export default function AdminModule() {
 
             {/* Save / Discard confirm — same modal as the manager detail view */}
             {showSaveDiscard && (
-                <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
-                    <div className={`border rounded-3xl shadow-2xl max-w-sm w-full p-6 ${isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'}`}>
-                        <h3 className="text-lg font-extrabold mb-1">💾 Save Changes?</h3>
-                        <p className={`text-xs mb-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Apply your staged changes to this vehicle, or discard them? Unsaved changes will be lost.</p>
+                <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
+                    <div className={`border rounded-xl shadow-xl max-w-sm w-full p-6 ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'}`}>
+                        <h3 className="text-lg font-semibold mb-1">Save Changes?</h3>
+                        <p className={`text-[13px] mb-5 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Apply your staged changes to this vehicle, or discard them? Unsaved changes will be lost.</p>
                         <div className="flex justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={handleDiscardChanges}
-                                className={`px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer border ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                className={`px-5 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer border ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                             >
                                 Discard Changes
                             </button>
                             <button
                                 type="button"
                                 onClick={handleSaveChanges}
-                                className="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-lg shadow-emerald-500/20"
+                                className="px-6 py-2.5 rounded-lg text-[13px] font-semibold bg-brand-600 hover:bg-brand-500 text-white cursor-pointer"
                             >
                                 Save Changes
                             </button>
@@ -1123,18 +1126,18 @@ export default function AdminModule() {
 
             {/* Customize Sections Modal */}
             {customizeOpen && (
-                <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                    <div className={`border rounded-3xl shadow-2xl max-w-md w-full p-6 ${isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'}`}>
+                <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                    <div className={`border rounded-xl shadow-xl max-w-md w-full p-6 ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'}`}>
                         <div className="flex items-center justify-between gap-3 mb-1">
-                            <h3 className="text-base font-extrabold">⚙️ Customize Sections</h3>
+                            <h3 className="text-base font-semibold">Customize Sections</h3>
                             <button
                                 onClick={() => setCustomizeOpen(false)}
-                                className={`shrink-0 rounded-full w-8 h-8 flex items-center justify-center font-bold text-lg transition-colors cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}
+                                className={`shrink-0 rounded-full w-8 h-8 flex items-center justify-center font-semibold text-lg transition-colors cursor-pointer ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-600'}`}
                             >
                                 &times;
                             </button>
                         </div>
-                        <p className={`text-xs mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Reorder or hide sections in your Admin Hub. Changes save automatically.</p>
+                        <p className={`text-[13px] mb-4 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Reorder or hide sections in your Admin Hub. Changes save automatically.</p>
 
                         <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
                             {sectionOrder.map((key, idx) => {
@@ -1143,18 +1146,18 @@ export default function AdminModule() {
                                 const isFirst = idx === 0
                                 const isLast = idx === sectionOrder.length - 1
                                 return (
-                                    <div key={key} className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-opacity ${hidden ? 'opacity-45' : ''} ${isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-50'}`}>
-                                        <span className="flex items-center gap-2 text-sm font-bold min-w-0 truncate">
-                                            <span className="text-base leading-none shrink-0">{tab.icon}</span>
+                                    <div key={key} className={`flex items-center justify-between gap-3 rounded-lg border px-3.5 py-3 transition-opacity ${hidden ? 'opacity-45' : ''} ${isDark ? 'border-zinc-800 bg-zinc-950/60' : 'border-zinc-200 bg-zinc-50'}`}>
+                                        <span className="flex items-center gap-2 text-sm font-semibold min-w-0 truncate">
+                                            <Icon name={tab.icon} />
                                             <span className="truncate">{tab.short}</span>
-                                            {hidden && <span className={`shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-500'}`}>Hidden</span>}
+                                            {hidden && <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-md ${isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-zinc-200 text-zinc-500'}`}>Hidden</span>}
                                         </span>
                                         <div className="flex items-center gap-1.5 shrink-0">
                                             <button
                                                 onClick={() => moveSection(key, -1)}
                                                 disabled={isFirst}
                                                 title="Move up"
-                                                className={`w-8 h-8 rounded-lg text-sm font-black transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'}`}
+                                                className={`w-8 h-8 rounded-lg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200'}`}
                                             >
                                                 ↑
                                             </button>
@@ -1162,18 +1165,18 @@ export default function AdminModule() {
                                                 onClick={() => moveSection(key, 1)}
                                                 disabled={isLast}
                                                 title="Move down"
-                                                className={`w-8 h-8 rounded-lg text-sm font-black transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'}`}
+                                                className={`w-8 h-8 rounded-lg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white' : 'bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200'}`}
                                             >
                                                 ↓
                                             </button>
                                             <button
                                                 onClick={() => toggleSectionHidden(key)}
                                                 title={hidden ? 'Show section' : 'Hide section'}
-                                                className={`px-3 h-8 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${hidden
-                                                    ? (isDark ? 'bg-purple-950 text-purple-300 hover:bg-purple-900 border border-purple-800' : 'bg-purple-50 text-purple-600 hover:bg-purple-100 border border-purple-200')
-                                                    : (isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600')}`}
+                                                className={`px-3 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${hidden
+                                                    ? (isDark ? 'bg-brand-950 text-brand-300 hover:bg-brand-900 border border-brand-800' : 'bg-brand-50 text-brand-600 hover:bg-brand-100 border border-brand-200')
+                                                    : (isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-600')}`}
                                             >
-                                                {hidden ? '👁 Show' : '🙈 Hide'}
+                                                {hidden ? 'Show' : 'Hide'}
                                             </button>
                                         </div>
                                     </div>
@@ -1181,16 +1184,16 @@ export default function AdminModule() {
                             })}
                         </div>
 
-                        <div className={`flex items-center justify-between gap-3 pt-5 border-t mt-4 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                        <div className={`flex items-center justify-between gap-3 pt-5 border-t mt-4 ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
                             <button
                                 onClick={resetSectionLayout}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}
+                                className={`px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-600'}`}
                             >
-                                ↺ Reset to default
+                                Reset to default
                             </button>
                             <button
                                 onClick={() => setCustomizeOpen(false)}
-                                className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white transition-colors cursor-pointer shadow-md"
+                                className="px-5 py-2 rounded-lg text-[13px] font-semibold bg-brand-600 hover:bg-brand-500 text-white transition-colors cursor-pointer"
                             >
                                 Done
                             </button>
@@ -1239,172 +1242,121 @@ export default function AdminModule() {
             )}
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-                {/* Section picker header — customizable layout */}
-                <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Admin Hub Sections</span>
-                    <button
-                        type="button"
-                        onClick={() => setCustomizeOpen(true)}
-                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${isDark ? 'bg-slate-900 hover:bg-slate-800 text-purple-300 border-slate-700' : 'bg-white hover:bg-slate-50 text-purple-600 border-slate-200'}`}
-                    >
-                        ⚙️ Customize
-                    </button>
-                </div>
-
-                {/* Section picker — compact cards, click to expand (accordion) */}
-                <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
-                    {visibleTabs.map((key) => {
+                <ShellNav
+                    items={visibleTabs.map((key) => {
                         const tab = TABS.find(t => t.key === key)!
-                        const open = activeTab === tab.key && !collapsed
-                        return (
-                            <button
-                                key={tab.key}
-                                type="button"
-                                onClick={() => {
-                                    if (activeTab === tab.key) {
-                                        setCollapsed(!collapsed)
-                                    } else {
-                                        setActiveTab(tab.key)
-                                        setCollapsed(false)
-                                        setSelectedVehicle(null)
-                                    }
-                                }}
-                                className={`group rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
-                                    open
-                                        ? 'bg-purple-600 border-purple-500 text-white shadow-md'
-                                        : isDark
-                                            ? 'bg-slate-900 border-slate-700 hover:border-purple-500 text-slate-200'
-                                            : 'bg-white border-slate-200 hover:border-purple-400 text-slate-700 shadow-sm'
-                                }`}
-                                title={`${tab.icon} ${tab.title} — click to expand`}
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="flex items-center gap-1.5 min-w-0">
-                                        <span className="text-base leading-none shrink-0">{tab.icon}</span>
-                                        <span className="text-[13px] font-extrabold truncate">{tab.short}</span>
-                                    </span>
-                                    <span className={`text-[10px] font-bold rounded-md px-1.5 py-0.5 shrink-0 ${open ? 'bg-white/20 text-white' : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-500'}`}>{tabCounts[tab.key]}</span>
-                                </div>
-                                <div className={`mt-1.5 flex items-center justify-between text-[10px] font-semibold ${open ? 'text-purple-100' : isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                                    <span className="truncate">{open ? 'Click to collapse' : 'Click to expand'}</span>
-                                    <span className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}>▾</span>
-                                </div>
-                            </button>
-                        )
+                        return { key, label: tab.short, icon: tab.icon, count: key === 'overview' ? undefined : tabCounts[key] }
                     })}
-                </div>
-
-                {collapsed ? (
-                    <div className={`rounded-2xl border-2 border-dashed px-6 py-12 text-center text-xs font-semibold ${isDark ? 'border-slate-700 text-slate-500' : 'border-slate-200 text-slate-400'}`}>
-                        All sections are collapsed. Click a card above to open its contents.
-                    </div>
-                ) : (
-                    <>
+                    active={activeTab}
+                    onSelect={(key) => {
+                        setActiveTab(key as typeof activeTab)
+                        setSelectedVehicle(null)
+                    }}
+                    footer={
+                        <button
+                            type="button"
+                            onClick={() => setCustomizeOpen(true)}
+                            className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800/60"
+                        >
+                            <Icon name="settings" className="h-[18px] w-[18px]" />
+                            Customize menu
+                        </button>
+                    }
+                />
                 {/* TAB 0: CENTRAL OVERVIEW */}
                 {activeTab === 'overview' && (
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="Central Command Overview"
-                            subtitle="Cross-company supervision — every role, every company, every vehicle under one roof."
+                            title="Overview"
+                            subtitle="All companies, staff and vehicles."
                         />
 
-                        {/* Operational KPI strip */}
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        <dl className="mb-10 grid grid-cols-2 gap-x-8 border-y border-zinc-200 dark:border-zinc-800 lg:grid-cols-4">
                             {[
-                                { label: 'Total Vehicles', value: fleetStats.total, icon: '🚗', color: 'text-blue-400' },
-                                { label: 'In Repair', value: fleetStats.in_repair, icon: '🔧', color: 'text-amber-400' },
-                                { label: 'Pending Photos', value: fleetStats.pending_photos, icon: '📷', color: 'text-rose-400' },
-                                { label: 'Completed', value: fleetStats.completed, icon: '✅', color: 'text-emerald-400' },
-                            ].map((s) => (
-                                <Card key={s.label} isDark={isDark} className="p-5 shadow-lg">
-                                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">{s.label}</p>
-                                    <p className={`text-xl font-black ${s.color}`}>{s.icon} {s.value}</p>
-                                </Card>
+                                { label: 'All vehicles', value: fleetStats.total },
+                                { label: 'In repair', value: fleetStats.in_repair },
+                                { label: 'Waiting for photos', value: fleetStats.pending_photos },
+                                { label: 'Completed', value: fleetStats.completed },
+                            ].map((stat) => (
+                                <div key={stat.label} className="py-4">
+                                    <dt className="text-sm text-zinc-600 dark:text-zinc-400">{stat.label}</dt>
+                                    <dd className="text-[28px] font-semibold tabular-nums tracking-tight">{stat.value}</dd>
+                                </div>
                             ))}
-                        </div>
+                        </dl>
 
                         {/* Quick actions + Role distribution */}
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-                            <Card isDark={isDark} className="p-6 shadow-lg">
-                                <h3 className={`text-sm font-black tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>👥 Role Distribution</h3>
-                                <div className="space-y-3">
-                                    {[
-                                        { label: 'Administrators', value: roleCounts.admin, color: 'bg-purple-500' },
-                                        { label: 'Managers', value: roleCounts.manager, color: 'bg-blue-500' },
-                                        { label: 'Front Desk', value: roleCounts.front_desk, color: 'bg-emerald-500' },
-                                        { label: 'In-House Technicians', value: roleCounts.technician - roleCounts.third_party, color: 'bg-amber-500' },
-                                        { label: 'Third-Party Technicians', value: roleCounts.third_party, color: 'bg-rose-500' },
-                                    ].map((r) => (
-                                        <div key={r.label}>
-                                            <div className="flex justify-between items-baseline mb-1">
-                                                <span className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{r.label}</span>
-                                                <span className={`text-sm font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{r.value}</span>
-                                            </div>
-                                            <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
-                                                <div className={`h-full rounded-full ${r.color}`} style={{ width: `${(r.value / maxRoleCount) * 100}%` }} />
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
+                            <Card isDark={isDark} className="p-6">
+                                <h3 className={`text-sm font-semibold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Staff by role</h3>
+                                <CountBars
+                                    rows={[
+                                        { label: 'Administrators', value: roleCounts.admin },
+                                        { label: 'Managers', value: roleCounts.manager },
+                                        { label: 'Front desk', value: roleCounts.front_desk },
+                                        { label: 'In-house technicians', value: roleCounts.technician - roleCounts.third_party },
+                                        { label: 'Third-party technicians', value: roleCounts.third_party },
+                                    ]}
+                                />
                             </Card>
 
-                            <Card isDark={isDark} className="p-6 shadow-lg flex flex-col">
-                                <h3 className={`text-sm font-black tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>⚡ Central Actions</h3>
+                            <Card isDark={isDark} className="p-6 flex flex-col">
+                                <h3 className={`text-sm font-semibold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Go to</h3>
                                 <div className="grid grid-cols-2 gap-3">
-                                    <button onClick={() => setActiveTab('users')} className={`px-4 py-3.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-left ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'}`}>
-                                        👥 Manage All Staff<br /><span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Every role, every company</span>
+                                    <button onClick={() => setActiveTab('users')} className={`px-4 py-3.5 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer text-left ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white border-zinc-700' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border-zinc-200'}`}>
+                                        <Icon name="users" /> All staff<br /><span className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Every role, every company</span>
                                     </button>
-                                    <button onClick={() => setActiveTab('companies')} className={`px-4 py-3.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-left ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'}`}>
-                                        🏢 Companies<br /><span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{companies.length} registered</span>
+                                    <button onClick={() => setActiveTab('companies')} className={`px-4 py-3.5 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer text-left ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white border-zinc-700' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border-zinc-200'}`}>
+                                        <Icon name="building" /> Companies<br /><span className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{companies.length} registered</span>
                                     </button>
-                                    <button onClick={() => setActiveTab('vehicles')} className={`px-4 py-3.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-left ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'}`}>
-                                        🚗 Fleet Registry<br /><span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fleetStats.total} vehicles across all companies</span>
+                                    <button onClick={() => setActiveTab('vehicles')} className={`px-4 py-3.5 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer text-left ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white border-zinc-700' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border-zinc-200'}`}>
+                                        <Icon name="car" /> Vehicles<br /><span className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{fleetStats.total} vehicles across all companies</span>
                                     </button>
-                                    <button onClick={() => setActiveTab('trash')} className={`px-4 py-3.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-left ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'}`}>
-                                        🗑️ Trash / Recovery<br /><span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{deletedVehicles.length} deleted vehicles</span>
+                                    <button onClick={() => setActiveTab('trash')} className={`px-4 py-3.5 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer text-left ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-white border-zinc-700' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border-zinc-200'}`}>
+                                        <Icon name="trash" /> Trash<br /><span className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{deletedVehicles.length} deleted vehicles</span>
                                     </button>
                                 </div>
-                                <div className={`mt-5 pt-4 border-t text-[11px] font-semibold ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                                    Total staff across all companies: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{users.length}</span> · Third-party specialists: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{roleCounts.third_party}</span>
+                                <div className={`mt-5 pt-4 border-t text-xs font-medium ${isDark ? 'border-zinc-800 text-zinc-400' : 'border-zinc-200 text-zinc-500'}`}>
+                                    Total staff across all companies: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{users.length}</span> · Third-party specialists: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{roleCounts.third_party}</span>
                                 </div>
                             </Card>
                         </div>
 
                         {/* Per-company breakdown */}
-                        <h3 className={`text-sm font-black tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>🏢 Company Breakdown</h3>
+                        <h3 className={`text-sm font-semibold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Companies</h3>
                         {companyRows.length === 0 ? (
                             <EmptyState isDark={isDark} message="No companies exist yet. Create one in the Companies tab." />
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                                 {companyRows.map((row) => (
-                                    <Card key={row.id} isDark={isDark} className="p-6 flex flex-col justify-between shadow-xl">
+                                    <Card key={row.id} isDark={isDark} className="p-6 flex flex-col justify-between">
                                         <div>
                                             <div className="flex items-center justify-between gap-2 mb-4">
-                                                <h4 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>🏢 {row.name}</h4>
-                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${isDark ? 'bg-purple-950 text-purple-300 border-purple-800/60' : 'bg-purple-50 text-purple-600 border-purple-200'}`}>
+                                                <h4 className={`text-lg font-semibold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.name}</h4>
+                                                <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${isDark ? 'bg-brand-950 text-brand-300 border-brand-800/60' : 'bg-brand-50 text-brand-600 border-brand-200'}`}>
                                                     {row.vehicles} vehicle{row.vehicles === 1 ? '' : 's'}
                                                 </span>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-semibold mb-4">
-                                                <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>👥 Staff: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{row.staff}</span></p>
-                                                <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>🔧 Techs: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{row.technicians}</span></p>
-                                                <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>🛠️ 3rd-Party: <span className={`font-black ${isDark ? 'text-rose-300' : 'text-rose-600'}`}>{row.thirdParty}</span></p>
-                                                <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>🔧 In Repair: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{row.inRepair}</span></p>
-                                                <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>📷 Pending Photos: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{row.pendingBefore + row.pendingAfter}</span></p>
-                                                <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>✅ Completed: <span className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{row.completed}</span></p>
+                                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] font-medium mb-4">
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="users" /> Staff: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.staff}</span></p>
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> Techs: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.technicians}</span></p>
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> 3rd-Party: <span className={`font-semibold ${isDark ? 'text-rose-300' : 'text-rose-600'}`}>{row.thirdParty}</span></p>
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> In Repair: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.inRepair}</span></p>
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="camera" /> Pending Photos: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.pendingBefore + row.pendingAfter}</span></p>
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="check" /> Completed: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.completed}</span></p>
                                             </div>
-                                            <div className={`space-y-1 text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                            <div className={`space-y-1 text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                                                 <p>Intake: RM {row.intake.toLocaleString()} · Market: RM {row.market.toLocaleString()}</p>
-                                                <p>Profit: <span className={`font-black ${row.profit >= 0 ? (isDark ? 'text-emerald-300' : 'text-emerald-600') : (isDark ? 'text-rose-300' : 'text-rose-600')}`}>RM {row.profit.toLocaleString()}</span></p>
-                                                <p>👑 Manager: <span className={isDark ? 'text-purple-300' : 'text-purple-600'}>{row.managerName}</span></p>
+                                                <p>Profit: <span className={`font-semibold ${row.profit >= 0 ? (isDark ? 'text-emerald-300' : 'text-emerald-600') : (isDark ? 'text-rose-300' : 'text-rose-600')}`}>RM {row.profit.toLocaleString()}</span></p>
+                                                <p><Icon name="crown" /> Manager: <span className={isDark ? 'text-brand-300' : 'text-brand-600'}>{row.managerName}</span></p>
                                             </div>
                                         </div>
                                         <button
                                             onClick={() => { setActiveTab('users'); setUserRoleFilter('all') }}
-                                            className="mt-4 w-full bg-purple-600 hover:bg-purple-500 text-white px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                                            className="mt-4 w-full border border-zinc-300 text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 px-3 py-2.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer"
                                         >
-                                            Manage {row.name} Staff →
+                                            Manage staff
                                         </button>
                                     </Card>
                                 ))}
@@ -1418,8 +1370,8 @@ export default function AdminModule() {
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="Vehicle Fleet Supervisory Registry"
-                            subtitle="Click any vehicle to inspect financials, technician before/after photo evidence, and perform status overrides."
+                            title="Vehicles"
+                            subtitle="Open a vehicle to see its costs and photos, or to change its status."
                         />
 
                         {loading ? (
@@ -1429,7 +1381,6 @@ export default function AdminModule() {
                         ) : (
                             <>
                             <VehicleToolbar
-                                isDark={isDark}
                                 vehicles={vehicles}
                                 query={vehicleQuery}
                                 onQueryChange={setVehicleQuery}
@@ -1437,71 +1388,38 @@ export default function AdminModule() {
                                 onFiltersChange={setVehicleFilters}
                                 shown={filteredVehicles.length}
                                 total={vehicles.length}
-                                accent="purple"
                                 placeholder="Search plate, model, VIN, panel, company…"
                             />
                             {filteredVehicles.length === 0 ? (
                                 <EmptyState isDark={isDark} message="No vehicles match your search and filters." />
                             ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                                {filteredVehicles.map((v) => (
-                                    <Card
-                                        key={v.id}
-                                        isDark={isDark}
-                                        onClick={() => selectVehicle(v)}
-                                        className="p-6 cursor-pointer transition-all hover:shadow-xl flex flex-col justify-between hover:border-purple-500/80"
-                                    >
-                                        <div>
-                                            <div className="flex justify-between items-start gap-2 mb-3">
-                                                <h3 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-blue-950'}`}>{v.plate_number}</h3>
-                                                <StatusBadge status={v.status} />
-                                            </div>
-                                            <p className={`text-xs font-semibold mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{v.make_model_year}</p>
-                                            {v.companies?.name && (
-                                                <span className={`inline-block mb-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${isDark ? 'bg-slate-900 text-purple-300 border-purple-800/60' : 'bg-purple-50 text-purple-600 border-purple-200'}`}>
-                                                    🏢 {v.companies.name}
-                                                </span>
-                                            )}
-
-                                            <div className="grid grid-cols-2 gap-2 mb-4">
-                                                <div className={`p-2.5 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                                    <p className="text-[10px] uppercase font-bold text-slate-400">Intake Cost</p>
-                                                    <p className="text-xs font-black text-rose-400">RM {Number(v.intake_cost || 0).toLocaleString()}</p>
-                                                </div>
-                                                <div className={`p-2.5 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                                    <p className="text-[10px] uppercase font-bold text-slate-400">Market Value</p>
-                                                    <p className="text-xs font-black text-emerald-400">RM {Number(v.market_value || 0).toLocaleString()}</p>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex gap-2">
+                                <VehicleTable
+                                    vehicles={filteredVehicles}
+                                    onOpen={selectVehicle}
+                                    showCompany
+                                    actions={(v) => (
+                                        <>
                                             <button
                                                 type="button"
-                                                className="w-full bg-purple-600 hover:bg-purple-500 text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                                                onClick={() => { setEditMode(true); setSelectedVehicle(v); fetchMedia(v.id) }}
+                                                aria-label={`Edit ${v.plate_number}`}
+                                                title="Edit vehicle"
+                                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white"
                                             >
-                                                Inspect Case File &rarr;
+                                                <Icon name="edit" className="h-[18px] w-[18px]" />
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={(e) => { e.stopPropagation(); setEditMode(true); setSelectedVehicle(v); fetchMedia(v.id); }}
-                                                className={`px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-amber-700 border-slate-200'}`}
-                                                title="Edit Vehicle"
+                                                onClick={() => handleSoftDelete(v.id, v.plate_number)}
+                                                aria-label={`Move ${v.plate_number} to trash`}
+                                                title="Move to trash"
+                                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                                             >
-                                                ✏️
+                                                <Icon name="trash" className="h-[18px] w-[18px]" />
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => { e.stopPropagation(); handleSoftDelete(v.id, v.plate_number); }}
-                                                className={`px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
-                                                title="Move to Trash"
-                                            >
-                                                🗑️
-                                            </button>
-                                        </div>
-                                    </Card>
-                                ))}
-                            </div>
+                                        </>
+                                    )}
+                                />
                             )}
                             </>
                         )}
@@ -1516,32 +1434,32 @@ export default function AdminModule() {
                                 if (editMode && hasStagedChanges()) setShowSaveDiscard(true)
                                 else setSelectedVehicle(null)
                             }}
-                            className={`mb-6 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer px-3.5 py-2 rounded-xl border w-fit shadow-xs ${isDark ? 'bg-slate-950 text-purple-400 hover:text-purple-300 border-slate-800' : 'bg-white text-purple-600 hover:text-purple-700 border-slate-200'}`}
+                            className="mb-3 -ml-1 flex min-h-11 w-fit cursor-pointer items-center gap-1 text-[15px] text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
                         >
-                            &larr; Back to Fleet Registry
+                            <Icon name="back" /> All vehicles
                         </button>
 
-                        <Card isDark={isDark} className="p-5 sm:p-8 mb-8 shadow-xl">
+                        <Card isDark={isDark} className="p-5 sm:p-8 mb-8">
                             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                                 <div>
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <h2 className="text-2xl sm:text-3xl font-black tracking-tight">{stagedVehicle?.plate_number || selectedVehicle.plate_number}</h2>
+                                        <h2><Plate value={stagedVehicle?.plate_number || selectedVehicle.plate_number} size="lg" /></h2>
                                         <StatusBadge status={stagedStatus || selectedVehicle.status} />
                                     </div>
-                                    <p className="text-xs font-semibold text-slate-400 mt-1">{(stagedVehicle?.make_model_year || selectedVehicle.make_model_year)} • VIN: {stagedVehicle?.chassis_number || selectedVehicle.chassis_number}</p>
-                                    <p className="text-xs font-semibold text-slate-400 mt-1">Insurance: {(stagedVehicle?.insurance_panel ?? selectedVehicle.insurance_panel) || 'None'} • Bank: {(stagedVehicle?.bank_name ?? selectedVehicle.bank_name) || 'None'}</p>
+                                    <p className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mt-1">{(stagedVehicle?.make_model_year || selectedVehicle.make_model_year)} • VIN: {stagedVehicle?.chassis_number || selectedVehicle.chassis_number}</p>
+                                    <p className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mt-1">Insurance: {(stagedVehicle?.insurance_panel ?? selectedVehicle.insurance_panel) || 'None'} • Bank: {(stagedVehicle?.bank_name ?? selectedVehicle.bank_name) || 'None'}</p>
                                     {isReleased(selectedVehicle.status) && (
-                                        <p className={`text-[11px] font-bold mt-2 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
-                                            🔒 Road Ready — view only. To make a correction, press Edit Details and change the status first.
+                                        <p className={`text-xs font-semibold mt-2 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                                            <Icon name="lock" /> Road Ready — view only. To make a correction, press Edit Details and change the status first.
                                         </p>
                                     )}
                                     {stagedVehicle && (
-                                        <p className="text-[11px] font-bold uppercase tracking-wider mt-2 text-purple-400">
+                                        <p className="text-xs font-semibold mt-2 text-brand-700 dark:text-brand-400">
                                             ● Vehicle details staged — Intake RM {stagedVehicle.intake_cost.toLocaleString()} • Market RM {stagedVehicle.market_value.toLocaleString()} • Repair RM {stagedVehicle.repair_cost.toLocaleString()}
                                         </p>
                                     )}
                                     {stagedStatus && stagedStatus !== selectedVehicle.status && (
-                                        <p className="text-[11px] font-bold uppercase tracking-wider mt-1 text-purple-400">
+                                        <p className="text-xs font-semibold mt-1 text-brand-700 dark:text-brand-400">
                                             ● Status change staged: {(STATUS_LABELS[stagedStatus] || stagedStatus).toUpperCase()}
                                         </p>
                                     )}
@@ -1552,30 +1470,30 @@ export default function AdminModule() {
                                         <button
                                             type="button"
                                             onClick={() => editMode ? (hasStagedChanges() ? setShowSaveDiscard(true) : handleSaveChanges()) : requestEnterEditMode()}
-                                            className="px-4 py-2.5 rounded-2xl border text-xs font-bold transition-all shadow-md cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500"
+                                            className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-colors cursor-pointer bg-brand-600 hover:bg-brand-500 text-white border-emerald-500"
                                         >
-                                            💾 Save Changes
+                                            <Icon name="save" /> Save Changes
                                         </button>
                                     ) : (
                                         <button
                                             type="button"
                                             onClick={requestEnterEditMode}
-                                            className="px-4 py-2.5 rounded-2xl border text-xs font-bold transition-all shadow-md cursor-pointer bg-blue-600 hover:bg-blue-500 text-white border-blue-500"
+                                            className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-colors cursor-pointer bg-brand-600 hover:bg-brand-500 text-white border-brand-500"
                                         >
-                                            ✏️ Edit Details
+                                            <Icon name="edit" /> Edit Details
                                         </button>
                                     )}
                                     {canEditDetails && (
                                         <button
                                             type="button"
                                             onClick={() => setEditingVehicle(selectedVehicle)}
-                                            className="px-4 py-2.5 rounded-2xl border text-xs font-bold transition-all shadow-md cursor-pointer bg-amber-600 hover:bg-amber-500 text-white border-amber-500"
+                                            className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-colors cursor-pointer border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white dark:hover:bg-zinc-700"
                                         >
-                                            ✏️ Edit Vehicle
+                                            <Icon name="edit" /> Edit Vehicle
                                         </button>
                                     )}
-                                    <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                        <span className="text-xs font-black uppercase text-purple-400">Admin Override Status:</span>
+                                    <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+                                        <span className="text-[13px] font-semibold text-brand-700 dark:text-brand-400">Admin Override Status:</span>
                                         <select
                                             value={stagedStatus || selectedVehicle.status}
                                             disabled={!editMode}
@@ -1585,7 +1503,7 @@ export default function AdminModule() {
                                                 setStagedStatus(e.target.value)
                                                 showToast('Status change staged — confirm Save to apply.', 'success')
                                             }}
-                                            className={`border rounded-xl p-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}`}
+                                            className={`border rounded-lg p-2 text-[13px] font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isDark ? 'bg-zinc-950 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-800'}`}
                                         >
                                             <option value="intake">Intake</option>
                                             <option value="pending_before_photos">Pending Before Photos</option>
@@ -1597,11 +1515,14 @@ export default function AdminModule() {
                                     </div>
                                 </div>
                             </div>
+                            <div className="mt-6">
+                                <StageStepper status={stagedStatus || selectedVehicle.status} />
+                            </div>
                         </Card>
 
                         <div className="space-y-8">
-                            <div className={`rounded-3xl border p-6 sm:p-8 shadow-xl ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
-                                <h3 className={`text-sm font-extrabold uppercase tracking-wider mb-6 pb-4 border-b ${isDark ? 'border-slate-800/50' : 'border-slate-200'}`}>
+                            <div className={`rounded-xl border p-6 sm:p-8 ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
+                                <h3 className={`text-sm font-semibold mb-6 pb-4 border-b ${isDark ? 'border-zinc-800/50' : 'border-zinc-200'}`}>
                                     Mandatory Documents ({mediaItems.filter(m => m.media_type === 'document').length}/4 Uploaded)
                                 </h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1610,15 +1531,15 @@ export default function AdminModule() {
                                         const queuedUpload = pendingDocOps.some(o => o.type === 'upload' && o.category === cat)
                                         const queuedRemove = pendingDocOps.some(o => o.type === 'remove' && o.category === cat)
                                         return (
-                                            <div key={cat} className={`border rounded-2xl p-4 flex flex-col justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                                            <div key={cat} className={`border rounded-xl p-4 flex flex-col justify-between ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
                                                 <div>
-                                                    <p className="text-xs font-extrabold uppercase tracking-wider mb-1">{adminDocumentLabel(cat)}</p>
-                                                    <p className={`text-xs font-semibold mb-4 ${doc ? 'text-emerald-400' : 'text-slate-500'}`}>{doc ? '✓ Uploaded' : 'Missing'}</p>
+                                                    <p className="text-[13px] font-semibold mb-1">{adminDocumentLabel(cat)}</p>
+                                                    <p className={`text-[13px] font-medium mb-4 ${doc ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500'}`}>{doc ? 'Uploaded' : 'Missing'}</p>
                                                     {canEditDetails && queuedRemove && (
-                                                        <p className="-mt-3 mb-3 text-[9px] font-bold uppercase tracking-wider text-rose-400">● Will be removed on save</p>
+                                                        <p className="-mt-3 mb-3 text-xs font-semibold text-rose-700 dark:text-rose-400">● Will be removed on save</p>
                                                     )}
                                                     {canEditDetails && queuedUpload && (
-                                                        <p className="-mt-3 mb-3 text-[9px] font-bold uppercase tracking-wider text-purple-400">● Queued — upload on save</p>
+                                                        <p className="-mt-3 mb-3 text-xs font-semibold text-brand-700 dark:text-brand-400">● Queued — upload on save</p>
                                                     )}
                                                 </div>
                                                 {doc ? (
@@ -1626,7 +1547,7 @@ export default function AdminModule() {
                                                         <button
                                                             type="button"
                                                             onClick={() => setPreviewMedia({ items: [{ url: doc.file_url, title: `${selectedVehicle.plate_number} - ${adminDocumentLabel(cat)}` }], index: 0 })}
-                                                            className={`${canEditDetails ? 'w-1/2' : 'w-full'} text-center py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-purple-300 border-slate-700' : 'bg-white hover:bg-slate-100 text-purple-600 border-slate-200'}`}
+                                                            className={`${canEditDetails ? 'w-1/2' : 'w-full'} text-center py-2 rounded-lg text-[13px] font-semibold transition-colors border cursor-pointer ${isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-brand-300 border-zinc-700' : 'bg-white hover:bg-zinc-100 text-brand-600 border-zinc-200'}`}
                                                         >
                                                             View Document
                                                         </button>
@@ -1634,7 +1555,7 @@ export default function AdminModule() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => stageDocRemove(cat)}
-                                                                className={`w-1/2 py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                                className={`w-1/2 py-2 rounded-lg text-[13px] font-semibold transition-colors border cursor-pointer ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                             >
                                                                 Remove
                                                             </button>
@@ -1643,7 +1564,7 @@ export default function AdminModule() {
                                                 ) : (
                                                     canEditDetails && (
                                                         <div>
-                                                            <label htmlFor={`admin-file-${cat}`} className="w-full block text-center bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-xl text-xs font-bold cursor-pointer shadow-md">
+                                                            <label htmlFor={`admin-file-${cat}`} className="w-full block text-center bg-brand-600 hover:bg-brand-500 text-white py-2 rounded-lg text-[13px] font-semibold cursor-pointer">
                                                                 {uploadingCategory === cat ? 'Uploading…' : 'Upload File'}
                                                             </label>
                                                             <input id={`admin-file-${cat}`} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => handleFileSelect(e, cat)} />
@@ -1656,7 +1577,7 @@ export default function AdminModule() {
                                 </div>
                             </div>
 
-                            <div className={`rounded-3xl border p-6 sm:p-8 shadow-xl ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+                            <div className={`rounded-xl border p-6 sm:p-8 ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
                                 <ThirdPartyAssignmentPanel
                                     isDark={isDark}
                                     vehicleId={selectedVehicle.id}
@@ -1717,14 +1638,14 @@ export default function AdminModule() {
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="Staff Account & Role Governance"
-                            subtitle="Register new staff, suspend accounts, change passwords, and monitor activity."
+                            title="Users"
+                            subtitle="Add staff, suspend accounts and change passwords."
                             right={
                                 <button
                                     onClick={() => setShowUserModal(true)}
-                                    className="bg-purple-600 hover:bg-purple-500 text-white px-5 py-2.5 rounded-2xl text-xs font-bold shadow-lg transition-all cursor-pointer"
+                                    className="bg-brand-600 hover:bg-brand-500 text-white px-5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer"
                                 >
-                                    + Register New Staff
+                                    + Add staff
                                 </button>
                             }
                         />
@@ -1734,20 +1655,20 @@ export default function AdminModule() {
                                 <button
                                     key={roleKey}
                                     onClick={() => setUserRoleFilter(roleKey)}
-                                    className={`px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all cursor-pointer border ${userRoleFilter === roleKey
-                                            ? 'bg-purple-600 text-white border-purple-500 shadow-md'
-                                            : isDark ? 'bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                                    className={`px-4 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer border ${userRoleFilter === roleKey
+                                            ? 'bg-brand-600 text-white border-brand-500'
+                                            : isDark ? 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:bg-zinc-900' : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
                                         }`}
                                 >
-                                    {roleKey.replace('_', ' ')} ({roleKey === 'all' ? users.length : users.filter(u => u.role === roleKey).length})
+                                    {roleKey === 'all' ? 'All' : ROLE_OPTIONS.find(r => r.value === roleKey)?.label ?? roleKey} ({roleKey === 'all' ? users.length : users.filter(u => u.role === roleKey).length})
                                 </button>
                             ))}
                         </div>
 
                         <div className="hidden md:block">
-                        <ResponsiveTable isDark={isDark} minWidth="min-w-[760px]">
+                        <ResponsiveTable isDark={isDark} minWidth="min-w-[1000px]">
                             <thead>
-                                <tr className={`border-b text-xs font-extrabold uppercase tracking-wider ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
+                                <tr className={`border-b text-[13px] font-semibold ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-300' : 'bg-zinc-100 border-zinc-200 text-zinc-700'}`}>
                                     <th className="p-4">Full Name & Username</th>
                                     <th className="p-4">Status</th>
                                     <th className="p-4">Role</th>
@@ -1756,30 +1677,30 @@ export default function AdminModule() {
                                     <th className="p-4 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className={`divide-y text-xs font-medium ${isDark ? 'divide-slate-800 text-slate-300' : 'divide-slate-200 text-slate-700'}`}>
+                            <tbody className={`divide-y text-[13px] font-medium ${isDark ? 'divide-zinc-800 text-zinc-300' : 'divide-zinc-200 text-zinc-700'}`}>
                                 {filteredUsers.length === 0 ? (
                                     <tr>
-                                        <td colSpan={6} className="p-12 text-center text-slate-500">No staff accounts found matching this filter.</td>
+                                        <td colSpan={6} className="p-12 text-center text-zinc-500">No staff accounts found matching this filter.</td>
                                     </tr>
                                 ) : (
                                     filteredUsers.map((u) => (
-                                        <tr key={u.id} className={`transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
+                                        <tr key={u.id} className={`transition-colors ${isDark ? 'hover:bg-zinc-900/50' : 'hover:bg-zinc-50'}`}>
                                             <td className="p-4">
-                                                <p className={`font-black text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>{u.full_name || 'N/A'}</p>
-                                                <p className="text-slate-400 text-[11px] font-mono mt-0.5">@{u.username} {u.email ? `• ${u.email}` : ''}</p>
+                                                <p className={`font-semibold text-sm ${isDark ? 'text-white' : 'text-zinc-900'}`}>{u.full_name || 'N/A'}</p>
+                                                <p className="text-zinc-500 dark:text-zinc-400 text-xs font-mono mt-0.5">@{u.username} {u.email ? `• ${u.email}` : ''}</p>
                                             </td>
                                             <td className="p-4">
-                                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${u.is_suspended
-                                                        ? 'bg-rose-950 text-rose-300 border-rose-800'
-                                                        : 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                                <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${u.is_suspended
+                                                        ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800'
+                                                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
                                                     }`}>
                                                     {u.is_suspended ? 'Suspended' : 'Active'}
                                                 </span>
                                             </td>
                                             <td className="p-4">
-                                                <p className={`font-black text-xs capitalize ${isDark ? 'text-white' : 'text-slate-900'}`}>{ROLE_OPTIONS.find(r => r.value === u.role)?.label || u.role.replace('_', ' ')}</p>
+                                                <p className={`font-semibold text-[13px] capitalize ${isDark ? 'text-white' : 'text-zinc-900'}`}>{ROLE_OPTIONS.find(r => r.value === u.role)?.label || u.role.replace('_', ' ')}</p>
                                                 {u.role === 'technician' && (
-                                                    <p className={`text-[10px] font-bold mt-0.5 ${isDark ? 'text-purple-300' : 'text-purple-600'}`}>
+                                                    <p className={`text-xs font-semibold mt-0.5 ${isDark ? 'text-brand-300' : 'text-brand-600'}`}>
                                                         {u.technician_type === 'third_party' ? `3rd-Party • ${u.specialty || 'No specialty'}` : 'In-House'}
                                                     </p>
                                                 )}
@@ -1789,7 +1710,7 @@ export default function AdminModule() {
                                                     <select
                                                         value={u.company_id || ''}
                                                         onChange={(e) => handleUpdateUserCompany(u.id, e.target.value)}
-                                                        className={`border rounded-xl p-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}`}
+                                                        className={`border rounded-lg p-2 text-[13px] font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer ${isDark ? 'bg-zinc-900 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-800'}`}
                                                     >
                                                         <option value="">— None —</option>
                                                         {companies.map((c) => (
@@ -1797,47 +1718,47 @@ export default function AdminModule() {
                                                         ))}
                                                     </select>
                                                 ) : (
-                                                    <span className={`text-[11px] font-bold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                                                    <span className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-600'}`}>
                                                         {u.companies?.name || '—'}
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="p-4 text-slate-400 text-[11px]">
+                                            <td className="p-4 text-zinc-500 dark:text-zinc-400 text-xs">
                                                 {u.last_login ? new Date(u.last_login).toLocaleString() : 'Never logged in'}
                                             </td>
                                             <td className="p-4 text-right">
-                                                <div className="flex flex-wrap gap-2 justify-end">
+                                                <div className="flex justify-end gap-1.5 whitespace-nowrap">
                                                     <button
                                                         onClick={() => setEditingUser(u)}
-                                                        className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-300 border-purple-800' : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'}`}
+                                                        className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border-brand-200'}`}
                                                         title="Edit all user details"
                                                     >
-                                                        ✏️ Edit
+                                                        <Icon name="edit" /> Edit
                                                     </button>
                                                     <button
                                                         onClick={() => handleImpersonateUser(u)}
                                                         disabled={impersonatingUserId === u.id}
-                                                        className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors disabled:opacity-50 ${isDark ? 'bg-sky-950 hover:bg-sky-900 text-sky-300 border-sky-800' : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'}`}
+                                                        className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors disabled:opacity-50 ${isDark ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border-brand-200'}`}
                                                         title="Log in as this user (admin impersonation)"
                                                     >
-                                                        {impersonatingUserId === u.id ? '⏳ Switching…' : '👁 Log in as'}
+                                                        {impersonatingUserId === u.id ? 'Switching…' : 'Log in as'}
                                                     </button>
                                                     <button
                                                         onClick={() => handleToggleSuspendUser(u.id, Boolean(u.is_suspended), u.full_name)}
-                                                        className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${u.is_suspended
+                                                        className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${u.is_suspended
                                                                 ? isDark ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border-emerald-800' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                                                                 : isDark ? 'bg-amber-950 hover:bg-amber-900 text-amber-300 border-amber-800' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
                                                             }`}
                                                         title={u.is_suspended ? 'Reactivate Account' : 'Suspend Account'}
                                                     >
-                                                        {u.is_suspended ? '🟢 Activate' : '🟡 Suspend'}
+                                                        {u.is_suspended ? 'Activate' : 'Suspend'}
                                                     </button>
                                                     <button
                                                         onClick={() => handleDeleteUser(u.id, u.full_name)}
-                                                        className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                        className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                         title="Remove Account"
                                                     >
-                                                        🗑️
+                                                        <Icon name="trash" />
                                                     </button>
                                                 </div>
                                             </td>
@@ -1851,20 +1772,20 @@ export default function AdminModule() {
                         {/* Mobile card list */}
                         <div className="md:hidden space-y-3">
                             {filteredUsers.length === 0 ? (
-                                <div className={`border rounded-2xl p-8 text-center text-xs font-semibold ${isDark ? 'border-slate-800 text-slate-500' : 'border-slate-200 text-slate-500'}`}>
+                                <div className={`border rounded-xl p-8 text-center text-[13px] font-medium ${isDark ? 'border-zinc-800 text-zinc-500' : 'border-zinc-200 text-zinc-500'}`}>
                                     No staff accounts found matching this filter.
                                 </div>
                             ) : (
                                 filteredUsers.map((u) => (
-                                    <div key={u.id} className={`border rounded-2xl p-4 flex flex-col gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                                    <div key={u.id} className={`border rounded-xl p-4 flex flex-col gap-3 ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                                <p className={`font-black text-sm truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{u.full_name || 'N/A'}</p>
-                                                <p className={`text-[11px] font-mono truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>@{u.username} {u.email ? `• ${u.email}` : ''}</p>
+                                                <p className={`font-semibold text-sm truncate ${isDark ? 'text-white' : 'text-zinc-900'}`}>{u.full_name || 'N/A'}</p>
+                                                <p className={`text-xs font-mono truncate ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>@{u.username} {u.email ? `• ${u.email}` : ''}</p>
                                             </div>
-                                            <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${u.is_suspended
-                                                    ? 'bg-rose-950 text-rose-300 border-rose-800'
-                                                    : 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                            <span className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-semibold border ${u.is_suspended
+                                                    ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800'
+                                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
                                                 }`}>
                                                 {u.is_suspended ? 'Suspended' : 'Active'}
                                             </span>
@@ -1873,57 +1794,57 @@ export default function AdminModule() {
                                             <select
                                                 value={u.company_id || ''}
                                                 onChange={(e) => handleUpdateUserCompany(u.id, e.target.value)}
-                                                className={`w-full border rounded-xl p-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'}`}
+                                                className={`w-full border rounded-lg p-2 text-[13px] font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer ${isDark ? 'bg-zinc-950 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-800'}`}
                                             >
-                                                <option value="">🏢 — None —</option>
+                                                <option value=""><Icon name="building" /> — None —</option>
                                                 {companies.map((c) => (
-                                                    <option key={c.id} value={c.id}>🏢 {c.name}</option>
+                                                    <option key={c.id} value={c.id}><Icon name="building" /> {c.name}</option>
                                                 ))}
                                             </select>
                                         ) : (
-                                            <p className={`text-[11px] font-bold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>🏢 {u.companies?.name || '—'}</p>
+                                            <p className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-zinc-600'}`}><Icon name="building" /> {u.companies?.name || '—'}</p>
                                         )}
-                                        <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                        <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                                             Last login: {u.last_login ? new Date(u.last_login).toLocaleString() : 'Never logged in'}
                                         </p>
-                                        <p className={`text-xs font-black capitalize ${isDark ? 'text-white' : 'text-slate-900'}`}>{ROLE_OPTIONS.find(r => r.value === u.role)?.label || u.role.replace('_', ' ')}</p>
+                                        <p className={`text-[13px] font-semibold capitalize ${isDark ? 'text-white' : 'text-zinc-900'}`}>{ROLE_OPTIONS.find(r => r.value === u.role)?.label || u.role.replace('_', ' ')}</p>
                                         {u.role === 'technician' && (
-                                            <p className={`text-[10px] font-bold ${isDark ? 'text-purple-300' : 'text-purple-600'}`}>
+                                            <p className={`text-xs font-semibold ${isDark ? 'text-brand-300' : 'text-brand-600'}`}>
                                                 {u.technician_type === 'third_party' ? `3rd-Party • ${u.specialty || 'No specialty'}` : 'In-House'}
                                             </p>
                                         )}
                                         <div className="flex flex-wrap gap-2">
                                             <button
                                                 onClick={() => setEditingUser(u)}
-                                                className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-300 border-purple-800' : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'}`}
+                                                className={`flex-1 px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border-brand-200'}`}
                                                 title="Edit all user details"
                                             >
-                                                ✏️ Edit
+                                                <Icon name="edit" /> Edit
                                             </button>
                                             <button
                                                 onClick={() => handleImpersonateUser(u)}
                                                 disabled={impersonatingUserId === u.id}
-                                                className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors disabled:opacity-50 ${isDark ? 'bg-sky-950 hover:bg-sky-900 text-sky-300 border-sky-800' : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'}`}
+                                                className={`flex-1 px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors disabled:opacity-50 ${isDark ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border-brand-200'}`}
                                                 title="Log in as this user (admin impersonation)"
                                             >
-                                                {impersonatingUserId === u.id ? '⏳ Switching…' : '👁 Log in as'}
+                                                {impersonatingUserId === u.id ? 'Switching…' : 'Log in as'}
                                             </button>
                                             <button
                                                 onClick={() => handleToggleSuspendUser(u.id, Boolean(u.is_suspended), u.full_name)}
-                                                className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${u.is_suspended
+                                                className={`flex-1 px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${u.is_suspended
                                                         ? isDark ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border-emerald-800' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                                                         : isDark ? 'bg-amber-950 hover:bg-amber-900 text-amber-300 border-amber-800' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
                                                     }`}
                                                 title={u.is_suspended ? 'Reactivate Account' : 'Suspend Account'}
                                             >
-                                                {u.is_suspended ? '🟢 Activate' : '🟡 Suspend'}
+                                                {u.is_suspended ? 'Activate' : 'Suspend'}
                                             </button>
                                             <button
                                                 onClick={() => handleDeleteUser(u.id, u.full_name)}
-                                                className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                className={`flex-1 px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                 title="Remove Account"
                                             >
-                                                🗑️
+                                                <Icon name="trash" />
                                             </button>
                                         </div>
                                     </div>
@@ -1938,8 +1859,8 @@ export default function AdminModule() {
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="Company Management"
-                            subtitle="Create companies and assign managers. Each company's staff and vehicles are isolated from other companies."
+                            title="Companies"
+                            subtitle="Each company only sees its own staff and vehicles."
                             right={
                                 <div className="flex gap-2 w-full sm:w-auto">
                                     <input
@@ -1948,11 +1869,11 @@ export default function AdminModule() {
                                         value={newCompanyName}
                                         onChange={(e) => setNewCompanyName(e.target.value)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') handleCreateCompany() }}
-                                        className={`w-full sm:w-56 border rounded-2xl px-4 py-2.5 text-xs font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-800'}`}
+                                        className={`w-full sm:w-56 border rounded-xl px-4 py-2.5 text-[13px] font-semibold focus:ring-2 focus:ring-brand-500 focus:outline-none ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-800'}`}
                                     />
                                     <button
                                         onClick={handleCreateCompany}
-                                        className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg transition-all cursor-pointer"
+                                        className="bg-brand-600 hover:bg-brand-500 text-white px-4 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer"
                                     >
                                         + Add Company
                                     </button>
@@ -1969,18 +1890,18 @@ export default function AdminModule() {
                                     const vehicleCount = vehicles.filter(v => v.company_id === c.id).length
                                     const manager = users.find(u => u.company_id === c.id && u.role === 'manager')
                                     return (
-                                        <Card key={c.id} isDark={isDark} className="p-6 flex flex-col justify-between shadow-xl">
+                                        <Card key={c.id} isDark={isDark} className="p-6 flex flex-col justify-between">
                                             <div>
-                                                <h3 className={`text-lg font-black tracking-tight mb-3 ${isDark ? 'text-white' : 'text-slate-900'}`}>🏢 {c.name}</h3>
-                                                <div className="space-y-1.5 text-xs font-semibold">
-                                                    <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-                                                        👥 {memberCount} staff member{memberCount === 1 ? '' : 's'}
+                                                <h3 className={`text-lg font-semibold tracking-tight mb-3 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{c.name}</h3>
+                                                <div className="space-y-1.5 text-[13px] font-medium">
+                                                    <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}>
+                                                        <Icon name="users" /> {memberCount} staff member{memberCount === 1 ? '' : 's'}
                                                     </p>
-                                                    <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-                                                        🚗 {vehicleCount} active vehicle{vehicleCount === 1 ? '' : 's'}
+                                                    <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}>
+                                                        <Icon name="car" /> {vehicleCount} active vehicle{vehicleCount === 1 ? '' : 's'}
                                                     </p>
-                                                    <p className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-                                                        👑 Manager: <span className={manager ? (isDark ? 'text-purple-300' : 'text-purple-600') : 'text-slate-500'}>
+                                                    <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}>
+                                                        <Icon name="crown" /> Manager: <span className={manager ? (isDark ? 'text-brand-300' : 'text-brand-600') : 'text-zinc-500'}>
                                                             {manager ? manager.full_name : 'Not assigned yet'}
                                                         </span>
                                                     </p>
@@ -1989,15 +1910,15 @@ export default function AdminModule() {
                                             <div className="flex gap-2 mt-4">
                                                 <button
                                                     onClick={() => setEditingCompany(c)}
-                                                    className="flex-1 bg-purple-600 hover:bg-purple-500 text-white px-3 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer"
+                                                    className="flex-1 bg-brand-600 hover:bg-brand-500 text-white px-3 py-2.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer"
                                                 >
-                                                    ✏️ Edit
+                                                    <Icon name="edit" /> Edit
                                                 </button>
                                                 <button
                                                     onClick={() => requestDeleteCompany(c)}
-                                                    className={`flex-1 px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                    className={`flex-1 px-3 py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                 >
-                                                    🗑️ Delete
+                                                    <Icon name="trash" /> Delete
                                                 </button>
                                             </div>
                                         </Card>
@@ -2036,32 +1957,32 @@ export default function AdminModule() {
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="Panel Banks & Insurance — All Companies"
+                            title="Panels and banks"
                             subtitle="Each company's manager decides their own panel banks and insurance panels. This view is read-only: every company's configuration at a glance."
                         />
 
-                        <h3 className={`text-sm font-black tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>🏦 Panel Banks ({banks.length})</h3>
+                        <h3 className={`text-sm font-semibold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Panel Banks ({banks.length})</h3>
                         {banks.length === 0 ? (
                             <EmptyState isDark={isDark} message='No panel banks configured by any company yet. Managers can add banks from their own dashboard.' />
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
                                 {banks.map((b) => (
-                                    <Card key={b.id} isDark={isDark} className="p-6 shadow-xl">
+                                    <Card key={b.id} isDark={isDark} className="p-6">
                                         <div className="flex justify-between items-start gap-2 mb-3">
-                                            <h3 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{b.bank_name}</h3>
-                                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border truncate max-w-[45%] ${isDark ? 'bg-purple-600/15 text-purple-300 border-purple-700/40' : 'bg-purple-50 text-purple-700 border-purple-200'}`}>
-                                                🏢 {(b as AdminBankRow).companies?.name || 'Unassigned'}
+                                            <h3 className={`text-lg font-semibold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>{b.bank_name}</h3>
+                                            <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border truncate max-w-[45%] ${isDark ? 'bg-brand-600/15 text-brand-300 border-brand-700/40' : 'bg-brand-50 text-brand-700 border-brand-200'}`}>
+                                                <Icon name="building" /> {(b as AdminBankRow).companies?.name || 'Unassigned'}
                                             </span>
                                         </div>
                                         <div className="flex flex-wrap gap-2 mb-4">
-                                            <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${b.accepts_ber ? 'bg-emerald-950 text-emerald-300 border-emerald-800/60' : isDark ? 'bg-slate-900 text-slate-500 border-slate-800' : 'bg-slate-100 text-slate-400 border-slate-200'}`}>
-                                                {b.accepts_ber ? '✓ Accepts BER' : '✗ No BER'}
+                                            <span className={`px-3 py-1 rounded-md text-xs font-semibold border ${b.accepts_ber ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800/60' : isDark ? 'bg-zinc-900 text-zinc-500 border-zinc-800' : 'bg-zinc-100 text-zinc-500 dark:text-zinc-400 border-zinc-200'}`}>
+                                                {b.accepts_ber ? 'Accepts BER' : 'No BER'}
                                             </span>
-                                            <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${b.accepts_refinance ? 'bg-blue-950 text-blue-300 border-blue-800/60' : isDark ? 'bg-slate-900 text-slate-500 border-slate-800' : 'bg-slate-100 text-slate-400 border-slate-200'}`}>
-                                                {b.accepts_refinance ? '✓ Accepts Refinance' : '✗ No Refinance'}
+                                            <span className={`px-3 py-1 rounded-md text-xs font-semibold border ${b.accepts_refinance ? 'bg-brand-50 text-brand-800 border-brand-200 dark:bg-brand-950 dark:text-brand-300 dark:border-brand-800/60' : isDark ? 'bg-zinc-900 text-zinc-500 border-zinc-800' : 'bg-zinc-100 text-zinc-500 dark:text-zinc-400 border-zinc-200'}`}>
+                                                {b.accepts_refinance ? 'Accepts Refinance' : 'No Refinance'}
                                             </span>
                                         </div>
-                                        <p className={`text-xs font-medium p-3 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                        <p className={`text-[13px] font-medium p-3 rounded-xl border ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-600'}`}>
                                             {b.notes || 'No specific notes recorded.'}
                                         </p>
                                     </Card>
@@ -2069,23 +1990,23 @@ export default function AdminModule() {
                             </div>
                         )}
 
-                        <h3 className={`text-sm font-black tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>🛡️ Insurance Panels ({insurancePanels.length})</h3>
+                        <h3 className={`text-sm font-semibold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Insurance Panels ({insurancePanels.length})</h3>
                         {insurancePanels.length === 0 ? (
                             <EmptyState isDark={isDark} message='No insurance panels configured by any company yet. Managers can add panels from their own dashboard.' />
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                                 {insurancePanels.map((p) => (
-                                    <Card key={p.id} isDark={isDark} className="p-6 shadow-xl">
+                                    <Card key={p.id} isDark={isDark} className="p-6">
                                         <div className="flex justify-between items-start gap-2 mb-3">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-lg">🛡️</span>
-                                                <h3 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{p.name}</h3>
+                                                <span className="text-lg"><Icon name="shield" /></span>
+                                                <h3 className={`text-lg font-semibold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>{p.name}</h3>
                                             </div>
-                                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border truncate max-w-[45%] ${isDark ? 'bg-purple-600/15 text-purple-300 border-purple-700/40' : 'bg-purple-50 text-purple-700 border-purple-200'}`}>
-                                                🏢 {p.companies?.name || 'Unassigned'}
+                                            <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border truncate max-w-[45%] ${isDark ? 'bg-brand-600/15 text-brand-300 border-brand-700/40' : 'bg-brand-50 text-brand-700 border-brand-200'}`}>
+                                                <Icon name="building" /> {p.companies?.name || 'Unassigned'}
                                             </span>
                                         </div>
-                                        <p className={`text-xs font-medium p-3 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                                        <p className={`text-[13px] font-medium p-3 rounded-xl border ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-600'}`}>
                                             {p.notes || 'No specific notes recorded.'}
                                         </p>
                                     </Card>
@@ -2100,7 +2021,7 @@ export default function AdminModule() {
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="OCR Scan Score Monitoring"
+                            title="Scan logs"
                             subtitle="Every grant scan that was saved with a vehicle, across all staff — watch the model score to judge if Gemini stays good enough."
                         />
 
@@ -2111,7 +2032,7 @@ export default function AdminModule() {
                                 <div className="hidden md:block">
                                     <ResponsiveTable isDark={isDark} minWidth="min-w-[640px]">
                                         <thead>
-                                            <tr className={`border-b text-xs font-extrabold uppercase tracking-wider ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
+                                            <tr className={`border-b text-[13px] font-semibold ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-300' : 'bg-zinc-100 border-zinc-200 text-zinc-700'}`}>
                                                 <th className="p-4">Vehicle</th>
                                                 <th className="p-4">Engine</th>
                                                 <th className="p-4">Score</th>
@@ -2119,16 +2040,16 @@ export default function AdminModule() {
                                                 <th className="p-4">Scanned At</th>
                                             </tr>
                                         </thead>
-                                        <tbody className={`divide-y text-xs font-medium ${isDark ? 'divide-slate-800 text-slate-300' : 'divide-slate-200 text-slate-700'}`}>
+                                        <tbody className={`divide-y text-[13px] font-medium ${isDark ? 'divide-zinc-800 text-zinc-300' : 'divide-zinc-200 text-zinc-700'}`}>
                                             {scanLogs.map((log, i) => (
-                                                <tr key={log.ts + '-' + i} className={`transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
-                                                    <td className="p-4 font-black text-sm text-blue-400">{log.plate}</td>
+                                                <tr key={log.ts + '-' + i} className={`transition-colors ${isDark ? 'hover:bg-zinc-900/50' : 'hover:bg-zinc-50'}`}>
+                                                    <td className="p-4 font-semibold text-sm text-brand-700 dark:text-brand-400">{log.plate}</td>
                                                     <td className="p-4 font-mono">{log.model}</td>
-                                                    <td className={`p-4 font-extrabold ${log.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : log.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}`}>
+                                                    <td className={`p-4 font-semibold ${log.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : log.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}`}>
                                                         {log.score}/100
                                                     </td>
                                                     <td className="p-4">{log.filled}/{log.total}</td>
-                                                    <td className="p-4 text-slate-400 text-[11px]">{log.ts ? new Date(log.ts).toLocaleString() : '—'}</td>
+                                                    <td className="p-4 text-zinc-500 dark:text-zinc-400 text-xs">{log.ts ? new Date(log.ts).toLocaleString() : '—'}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -2138,14 +2059,14 @@ export default function AdminModule() {
                                 {/* Mobile card list */}
                                 <div className="md:hidden space-y-3">
                                     {scanLogs.map((log, i) => (
-                                        <div key={log.ts + '-' + i} className={`border rounded-2xl p-4 flex flex-col gap-2 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                                        <div key={log.ts + '-' + i} className={`border rounded-xl p-4 flex flex-col gap-2 ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                                             <div className="flex items-center justify-between gap-2">
-                                                <span className="text-sm font-black text-blue-400">{log.plate}</span>
-                                                <span className={`text-sm font-extrabold ${log.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : log.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}`}>
+                                                <span className="text-sm font-semibold text-brand-700 dark:text-brand-400">{log.plate}</span>
+                                                <span className={`text-sm font-semibold ${log.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : log.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}`}>
                                                     {log.score}/100
                                                 </span>
                                             </div>
-                                            <div className={`text-xs space-y-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                            <div className={`text-[13px] space-y-1 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                                                 <p className="font-mono">{log.model}</p>
                                                 <p>{log.filled}/{log.total} fields filled</p>
                                                 <p>{log.ts ? new Date(log.ts).toLocaleString() : '—'}</p>
@@ -2156,7 +2077,7 @@ export default function AdminModule() {
                             </>
                         )}
 
-                        <p className={`text-[11px] font-semibold mt-6 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                        <p className={`text-xs font-medium mt-6 ${isDark ? 'text-zinc-500' : 'text-zinc-500'}`}>
                             Note: scans that were not saved with a vehicle are only kept in the scanning browser&apos;s local history (for testing), not in this list.
                         </p>
                     </div>
@@ -2178,24 +2099,24 @@ export default function AdminModule() {
                                 {deletedVehicles.map((v) => (
                                     <Card key={v.id} isDark={isDark} className="p-6 flex flex-col justify-between">
                                         <div>
-                                            <h3 className={`text-lg font-black tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>{v.plate_number}</h3>
-                                            <p className={`text-xs font-semibold mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{v.make_model_year}</p>
+                                            <h3 className={`text-lg font-semibold tracking-tight mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{v.plate_number}</h3>
+                                            <p className={`text-[13px] font-medium mb-4 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{v.make_model_year}</p>
                                         </div>
                                         <div className="flex gap-2">
                                             <button
                                                 type="button"
                                                 onClick={() => handleRestoreVehicle(v.id)}
-                                                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer"
+                                                className="w-full bg-brand-600 hover:bg-brand-500 text-white py-2.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer"
                                             >
                                                 Restore Vehicle &rarr;
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => requestPermanentDelete(v.id, v.plate_number)}
-                                                className={`px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                className={`px-3 py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                 title="Permanently Delete (cannot be undone)"
                                             >
-                                                🗑️
+                                                <Icon name="trash" />
                                             </button>
                                         </div>
                                     </Card>
@@ -2203,8 +2124,6 @@ export default function AdminModule() {
                             </div>
                         )}
                     </div>
-                )}
-                    </>
                 )}
             </main>
         </div>

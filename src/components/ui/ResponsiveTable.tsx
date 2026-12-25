@@ -9,7 +9,7 @@ type ResponsiveTableProps = {
 
 export default function ResponsiveTable({ isDark, children, minWidth = 'min-w-[640px]', className = '' }: ResponsiveTableProps) {
     return (
-        <div className={`rounded-3xl border shadow-xl overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'} ${className}`}>
+        <div className={`rounded-xl border overflow-hidden ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-white border-zinc-200'} ${className}`}>
             <div className="overflow-x-auto">
                 <table className={`w-full text-left border-collapse ${minWidth}`}>{children}</table>
             </div>

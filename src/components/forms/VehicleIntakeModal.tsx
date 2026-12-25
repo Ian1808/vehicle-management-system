@@ -13,6 +13,7 @@ import {
     scoreGrant,
 } from '@/lib/grantParser'
 import type { BBox, GrantClassification, GrantInspect, ParsedGrant } from '@/lib/grantParser'
+import Icon from '@/components/ui/Icon'
 
 // Decodes the photo once and returns four grayscale, upscaled variants
 // (0°/90°/180°/270°) so OCR can be tried in every orientation.
@@ -458,7 +459,7 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
         }
 
         const needsDigitCheck = Boolean(parsed.chassis || parsed.spec)
-        showToast(`Grant scanned ✓ ${notes.join(' · ')}. ${needsDigitCheck ? 'Verify VIN & engine digits before saving.' : 'Review before saving.'}`, 'success')
+        showToast(`Grant scanned ${notes.join(' · ')}. ${needsDigitCheck ? 'Verify VIN & engine digits before saving.' : 'Review before saving.'}`, 'success')
     }
 
     async function handleGrantFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -605,25 +606,25 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
     }
 
     // Dynamic theme styling helper classes
-    const bgClass = isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
-    const inputBgClass = isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
-    const labelClass = isDark ? 'text-slate-400' : 'text-slate-600'
-    const subTextClass = isDark ? 'text-slate-400' : 'text-slate-500'
-    const closeBtnClass = isDark ? 'bg-slate-800 text-slate-400 hover:text-white' : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-    const cancelBtnClass = isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+    const bgClass = isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'
+    const inputBgClass = isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-300 text-zinc-900'
+    const labelClass = isDark ? 'text-zinc-400' : 'text-zinc-600'
+    const subTextClass = isDark ? 'text-zinc-400' : 'text-zinc-500'
+    const closeBtnClass = isDark ? 'bg-zinc-800 text-zinc-400 hover:text-white' : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
+    const cancelBtnClass = isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
 
     return (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`border rounded-3xl shadow-2xl max-w-lg w-full p-8 max-h-[90vh] overflow-y-auto ${bgClass}`}>
+        <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className={`border rounded-xl shadow-xl max-w-lg w-full p-8 max-h-[90vh] overflow-y-auto ${bgClass}`}>
                 <div className="flex justify-between items-center mb-6">
                     <div>
-                        <h3 className="text-xl font-extrabold">Add Vehicle</h3>
+                        <h3 className="text-xl font-semibold">Add Vehicle</h3>
                     </div>
-                    <button onClick={handleClose} className={`rounded-full w-8 h-8 flex items-center justify-center font-bold text-lg cursor-pointer ${closeBtnClass}`}>&times;</button>
+                    <button onClick={handleClose} className={`rounded-full w-8 h-8 flex items-center justify-center font-semibold text-lg cursor-pointer ${closeBtnClass}`}>&times;</button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className={`mb-1 border-2 border-dashed rounded-2xl p-4 text-center ${isDark ? 'border-slate-700 bg-slate-950/60' : 'border-slate-300 bg-slate-50'}`}>
+                    <div className={`mb-1 border-2 border-dashed rounded-xl p-4 text-center ${isDark ? 'border-zinc-700 bg-zinc-950/60' : 'border-zinc-300 bg-zinc-50'}`}>
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -644,38 +645,38 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                                 type="button"
                                 onClick={() => cameraInputRef.current?.click()}
                                 disabled={ocrBusy}
-                                className="py-3 rounded-xl text-xs font-extrabold transition-all shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-500 text-white"
+                                className="py-3 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-brand-600 hover:bg-brand-500 text-white"
                             >
-                                📷 Take Photo
+                                <Icon name="camera" /> Take Photo
                             </button>
                             <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={ocrBusy}
-                                className={`py-3 rounded-xl text-xs font-extrabold transition-all shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isDark ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'}`}
+                                className={`py-3 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isDark ? 'bg-zinc-700 hover:bg-zinc-600 text-white' : 'bg-zinc-200 hover:bg-zinc-300 text-zinc-700'}`}
                             >
-                                📁 Upload Photo / PDF
+                                <Icon name="upload" /> Upload Photo / PDF
                             </button>
                         </div>
                         {ocrBusy && (
-                            <p className={`text-[10px] font-bold mt-2 ${isDark ? 'text-blue-300' : 'text-blue-600'}`}>
-                                {ocrStatus === 'loading' ? '⏳ Preparing OCR engine (first scan downloads ~15 MB, please wait)…' : ocrStatus === 'reading' ? (ocrPass > 1 ? `📖 Reading text from photo (pass ${ocrPass}/4 — trying orientations)…` : '📖 Reading text from document…') : '✨ Filling in fields…'}
+                            <p className={`text-xs font-semibold mt-2 ${isDark ? 'text-brand-300' : 'text-brand-600'}`}>
+                                {ocrStatus === 'loading' ? 'Preparing OCR engine (first scan downloads ~15 MB, please wait)…' : ocrStatus === 'reading' ? (ocrPass > 1 ? `Reading text from photo (pass ${ocrPass}/4 — trying orientations)…` : 'Reading text from document…') : 'Filling in fields…'}
                             </p>
                         )}
-                        <p className={`text-[10px] font-medium mt-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        <p className={`text-xs font-medium mt-2 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                             Upload a photo of the vehicle grant (SIJIL PEMILIKAN KENDERAAN) to auto-fill plate, chassis, make, model, spec &amp; year — any orientation works. A grant PDF can also be uploaded: its details are scanned and it is saved as the watermarked Vehicle Grant (VOC) document. Review the fields before saving.
                         </p>
                     </div>
 
                     {ocrInspect && userRole === 'admin' && (
-                        <div className={`mb-1 rounded-2xl border p-3 ${isDark ? 'border-slate-700 bg-slate-950/60' : 'border-slate-200 bg-slate-50'}`}>
+                        <div className={`mb-1 rounded-xl border p-3 ${isDark ? 'border-zinc-700 bg-zinc-950/60' : 'border-zinc-200 bg-zinc-50'}`}>
                             <button
                                 type="button"
                                 onClick={() => setShowInspect(v => !v)}
-                                className={`w-full flex items-center justify-between text-[11px] font-extrabold cursor-pointer ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
+                                className={`w-full flex items-center justify-between text-xs font-semibold cursor-pointer ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
                             >
                                 <span>
-                                    🔍 OCR details — {ocrInspect.engine === 'cloud' ? (ocrInspect.model || 'Gemini') : 'offline engine'}
+                                    <Icon name="search" /> OCR details — {ocrInspect.engine === 'cloud' ? (ocrInspect.model || 'Gemini') : 'offline engine'}
                                     {typeof ocrInspect.score === 'number' && (
                                         <span className={ocrInspect.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : ocrInspect.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}>
                                             {' '}· score {ocrInspect.score}/100
@@ -690,27 +691,27 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                                 <div className="mt-2 space-y-2">
                                     <div className="grid grid-cols-1 gap-1">
                                         {ocrInspect.fields.map(f => (
-                                            <div key={f.key} className={`flex items-center gap-2 text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                                            <div key={f.key} className={`flex items-center gap-2 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                                                 <span className={`w-2 h-2 rounded-full shrink-0 ${f.value ? 'bg-emerald-500' : 'bg-rose-400'}`} />
-                                                <span className="w-24 shrink-0 font-bold">{f.label}</span>
+                                                <span className="w-24 shrink-0 font-semibold">{f.label}</span>
                                                 {typeof f.confidence === 'number' && (
-                                                    <span className="w-12 h-1.5 rounded-full bg-slate-700/50 shrink-0 overflow-hidden">
+                                                    <span className="w-12 h-1.5 rounded-full bg-zinc-700/50 shrink-0 overflow-hidden">
                                                         <span
                                                             className={`block h-full rounded-full ${f.confidence >= 80 ? 'bg-emerald-500' : f.confidence >= 50 ? 'bg-amber-500' : 'bg-rose-500'}`}
                                                             style={{ width: `${f.confidence}%` }}
                                                         />
                                                     </span>
                                                 )}
-                                                <span className={`font-mono font-bold ${f.value ? (isDark ? 'text-slate-100' : 'text-slate-900') : (isDark ? 'text-slate-600' : 'text-slate-400')}`}>{f.value || '—'}</span>
-                                                {f.refined && <span className="shrink-0 px-1 rounded bg-blue-500/20 text-blue-400 text-[9px] font-extrabold">region</span>}
+                                                <span className={`font-mono font-semibold ${f.value ? (isDark ? 'text-zinc-100' : 'text-zinc-900') : (isDark ? 'text-zinc-600' : 'text-zinc-500 dark:text-zinc-400')}`}>{f.value || '—'}</span>
+                                                {f.refined && <span className="shrink-0 px-1 rounded bg-brand-500/20 text-brand-700 dark:text-brand-400 text-xs font-semibold">region</span>}
                                                 {f.source && <span className="truncate opacity-60">· {f.source}</span>}
                                             </div>
                                         ))}
                                     </div>
                                     {typeof ocrInspect.score === 'number' && (
-                                        <div className={`flex items-center gap-2 text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                                            <span className="font-extrabold">Model score</span>
-                                            <span className={`font-extrabold ${ocrInspect.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : ocrInspect.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}`}>
+                                        <div className={`flex items-center gap-2 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                                            <span className="font-semibold">Model score</span>
+                                            <span className={`font-semibold ${ocrInspect.score >= 80 ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : ocrInspect.score >= 50 ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-rose-400' : 'text-rose-600')}`}>
                                                 {ocrInspect.score}/100
                                             </span>
                                             <span className="opacity-70">· {ocrInspect.fields.filter(f => f.value).length}/7 fields filled</span>
@@ -718,23 +719,23 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                                         </div>
                                     )}
                                     {scanHistory.length > 0 && (
-                                        <div className={`rounded-lg border p-2 text-[9px] ${isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'}`}>
-                                            <div className="font-extrabold mb-1 opacity-70">Recent scan scores (kept in this browser — last {Math.min(scanHistory.length, 10)} of {scanHistory.length})</div>
+                                        <div className={`rounded-lg border p-2 text-xs ${isDark ? 'border-zinc-800 bg-zinc-900' : 'border-zinc-200 bg-white'}`}>
+                                            <div className="font-semibold mb-1 opacity-70">Recent scan scores (kept in this browser — last {Math.min(scanHistory.length, 10)} of {scanHistory.length})</div>
                                             {[...scanHistory].reverse().slice(0, 10).map((h, i) => (
                                                 <div key={h.ts + '-' + i} className="flex gap-2 opacity-80">
                                                     <span className="font-mono">{new Date(h.ts).toLocaleTimeString()}</span>
                                                     <span>{h.model}</span>
-                                                    <span className={`font-extrabold ${h.score >= 80 ? 'text-emerald-500' : h.score >= 50 ? 'text-amber-500' : 'text-rose-500'}`}>{h.score}/100</span>
+                                                    <span className={`font-semibold ${h.score >= 80 ? 'text-emerald-500' : h.score >= 50 ? 'text-amber-500' : 'text-rose-500'}`}>{h.score}/100</span>
                                                     <span>{h.filled}/{h.total} fields</span>
                                                     {h.plate && <span className="font-mono">{h.plate}</span>}
                                                 </div>
                                             ))}
                                         </div>
                                     )}
-                                    <div className={`max-h-36 overflow-y-auto rounded-lg border p-2 font-mono text-[9px] leading-relaxed ${isDark ? 'border-slate-800 bg-slate-900 text-slate-300' : 'border-slate-200 bg-white text-slate-600'}`}>
+                                    <div className={`max-h-36 overflow-y-auto rounded-lg border p-2 font-mono text-xs leading-relaxed ${isDark ? 'border-zinc-800 bg-zinc-900 text-zinc-300' : 'border-zinc-200 bg-white text-zinc-600'}`}>
                                         {ocrInspect.lines.length === 0 && <div className="opacity-60">No lines read from this photo.</div>}
                                         {ocrInspect.lines.map((l, i) => (
-                                            <div key={i} className={l.field ? (isDark ? 'bg-blue-500/10 text-blue-200' : 'bg-blue-50 text-blue-700') : undefined}>
+                                            <div key={i} className={l.field ? (isDark ? 'bg-brand-500/10 text-brand-200' : 'bg-brand-50 text-brand-700') : undefined}>
                                                 <span className={l.kind === 'label' ? (isDark ? 'text-amber-400' : 'text-amber-600') : 'opacity-70'}>
                                                     [{l.kind === 'label' ? `label ${l.labelType || ''}` : 'value'}{l.field ? ` → ${l.field}` : ''}]
                                                 </span>{' '}
@@ -748,38 +749,38 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                     )}
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Plate Number *</label>
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Plate Number *</label>
                         <input
                             type="text"
                             required
                             placeholder="e.g. ABC1234"
                             value={plate}
                             onChange={(e) => handlePlateChange(e.target.value)}
-                            className={`w-full border rounded-xl p-3 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none ${plateError ? 'border-rose-500 bg-rose-950/25 text-rose-300' : inputBgClass}`}
+                            className={`w-full border rounded-lg p-3 text-[13px] font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none ${plateError ? 'border-rose-500 bg-rose-950/25 text-rose-300' : inputBgClass}`}
                         />
-                        {plateError && <p className="text-[10px] font-bold text-rose-500 mt-1">⚠️ {plateError}</p>}
+                        {plateError && <p className="text-xs font-semibold text-rose-500 mt-1"><Icon name="alert" /> {plateError}</p>}
                     </div>
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Chassis Number (VIN) *</label>
-                        <input type="text" required placeholder="e.g. PMAL123456789" value={chassis} onChange={(e) => setChassis(e.target.value.toUpperCase())} className={`w-full border rounded-xl p-3 text-xs font-medium uppercase ${inputBgClass}`} />
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Chassis Number (VIN) *</label>
+                        <input type="text" required placeholder="e.g. PMAL123456789" value={chassis} onChange={(e) => setChassis(e.target.value.toUpperCase())} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                     </div>
 
                     {companies.length > 0 && (
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Company *</label>
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Company *</label>
                             {fixedCompanyId ? (
                                 <input
                                     type="text"
                                     value={companies.find(c => c.id === fixedCompanyId)?.name || 'My Company'}
                                     disabled
-                                    className={`w-full border rounded-xl p-3 text-xs font-bold opacity-70 ${inputBgClass}`}
+                                    className={`w-full border rounded-lg p-3 text-[13px] font-semibold opacity-70 ${inputBgClass}`}
                                 />
                             ) : (
                                 <select
                                     value={companyId}
                                     onChange={(e) => setCompanyId(e.target.value)}
-                                    className={`w-full border rounded-xl p-3 text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none cursor-pointer ${inputBgClass}`}
+                                    className={`w-full border rounded-lg p-3 text-[13px] font-semibold focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer ${inputBgClass}`}
                                 >
                                     {companies.map((c) => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
@@ -793,9 +794,9 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                         <button
                             type="button"
                             onClick={() => setManualOverride(v => !v)}
-                            className={`text-[10px] font-bold underline cursor-pointer ${isDark ? 'text-blue-300 hover:text-blue-200' : 'text-blue-600 hover:text-blue-500'}`}
+                            className={`text-xs font-semibold underline cursor-pointer ${isDark ? 'text-brand-300 hover:text-brand-200' : 'text-brand-600 hover:text-brand-500'}`}
                         >
-                            {manualOverride ? '↩ Back to OCR data' : '✏️ Enter data manually'}
+                            {manualOverride ? 'Back to OCR data' : 'Enter data manually'}
                         </button>
                     </div>
 
@@ -803,15 +804,15 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                         <>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Make *</label>
-                                    <select required value={selectedMake} onChange={handleMakeChange} className={`w-full border rounded-xl p-3 text-xs font-bold cursor-pointer ${inputBgClass}`}>
+                                    <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Make *</label>
+                                    <select required value={selectedMake} onChange={handleMakeChange} className={`w-full border rounded-lg p-3 text-[13px] font-semibold cursor-pointer ${inputBgClass}`}>
                                         <option value="">-- Select Make --</option>
                                         {makes.map(m => <option key={m} value={m}>{m}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Model *</label>
-                                    <select required disabled={!selectedMake} value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-bold cursor-pointer disabled:opacity-50 ${inputBgClass}`}>
+                                    <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Model *</label>
+                                    <select required disabled={!selectedMake} value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-semibold cursor-pointer disabled:opacity-50 ${inputBgClass}`}>
                                         <option value="">-- Select Model --</option>
                                         {availableModels.map(md => <option key={md} value={md}>{md}</option>)}
                                     </select>
@@ -820,15 +821,15 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Variant / Spec</label>
-                                    <select disabled={!selectedModel} value={selectedVariant} onChange={(e) => setSelectedVariant(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-bold cursor-pointer disabled:opacity-50 ${inputBgClass}`}>
+                                    <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Variant / Spec</label>
+                                    <select disabled={!selectedModel} value={selectedVariant} onChange={(e) => setSelectedVariant(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-semibold cursor-pointer disabled:opacity-50 ${inputBgClass}`}>
                                         <option value="">-- Select Variant --</option>
                                         {availableVariants.map(v => <option key={v} value={v}>{v}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Mfg. Year *</label>
-                                    <select required value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-bold cursor-pointer ${inputBgClass}`}>
+                                    <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Mfg. Year *</label>
+                                    <select required value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-semibold cursor-pointer ${inputBgClass}`}>
                                         <option value="">-- Select Year --</option>
                                         {years.map(y => <option key={y} value={y}>{y}</option>)}
                                     </select>
@@ -838,48 +839,48 @@ export default function VehicleIntakeModal({ isOpen, onClose, onSubmit, isDark, 
                     ) : (
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Make *</label>
-                                <input type="text" disabled placeholder="Scan to fill" value={ocrFields?.make || ''} className={`w-full border rounded-xl p-3 text-xs font-medium disabled:opacity-70 ${inputBgClass}`} />
+                                <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Make *</label>
+                                <input type="text" disabled placeholder="Scan to fill" value={ocrFields?.make || ''} className={`w-full border rounded-lg p-3 text-[13px] font-medium disabled:opacity-70 ${inputBgClass}`} />
                             </div>
                             <div>
-                                <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Model *</label>
-                                <input type="text" disabled placeholder="Scan to fill" value={ocrFields?.model || ''} className={`w-full border rounded-xl p-3 text-xs font-medium disabled:opacity-70 ${inputBgClass}`} />
+                                <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Model *</label>
+                                <input type="text" disabled placeholder="Scan to fill" value={ocrFields?.model || ''} className={`w-full border rounded-lg p-3 text-[13px] font-medium disabled:opacity-70 ${inputBgClass}`} />
                             </div>
                             <div>
-                                <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Variant / Spec</label>
-                                <input type="text" disabled placeholder="N/A" value={ocrFields?.variant || ''} className={`w-full border rounded-xl p-3 text-xs font-medium disabled:opacity-70 ${inputBgClass}`} />
+                                <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Variant / Spec</label>
+                                <input type="text" disabled placeholder="N/A" value={ocrFields?.variant || ''} className={`w-full border rounded-lg p-3 text-[13px] font-medium disabled:opacity-70 ${inputBgClass}`} />
                             </div>
                             <div>
-                                <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Mfg. Year *</label>
-                                <input type="text" disabled placeholder="Scan to fill" value={ocrFields?.year || ''} className={`w-full border rounded-xl p-3 text-xs font-medium disabled:opacity-70 ${inputBgClass}`} />
+                                <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Mfg. Year *</label>
+                                <input type="text" disabled placeholder="Scan to fill" value={ocrFields?.year || ''} className={`w-full border rounded-lg p-3 text-[13px] font-medium disabled:opacity-70 ${inputBgClass}`} />
                             </div>
                         </div>
                     )}
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Insurance Panel</label>
-                        <input type="text" placeholder="e.g. Allianz General" value={insurancePanel} onChange={(e) => setInsurancePanel(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Insurance Panel</label>
+                        <input type="text" placeholder="e.g. Allianz General" value={insurancePanel} onChange={(e) => setInsurancePanel(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                     </div>
 
                     <div>
-                        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Bank</label>
-                        <input type="text" placeholder="e.g. Maybank" value={bankName} onChange={(e) => setBankName(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                        <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Bank</label>
+                        <input type="text" placeholder="e.g. Maybank" value={bankName} onChange={(e) => setBankName(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Intake Cost (RM)</label>
-                            <input type="number" step="0.01" placeholder="0.00" value={intakeCost} onChange={(e) => setIntakeCost(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Intake Cost (RM)</label>
+                            <input type="number" step="0.01" placeholder="0.00" value={intakeCost} onChange={(e) => setIntakeCost(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                         <div>
-                            <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Market Value (RM)</label>
-                            <input type="number" step="0.01" placeholder="0.00" value={marketVal} onChange={(e) => setMarketVal(e.target.value)} className={`w-full border rounded-xl p-3 text-xs font-medium ${inputBgClass}`} />
+                            <label className={`block text-xs font-semibold mb-1.5 ${labelClass}`}>Market Value (RM)</label>
+                            <input type="number" step="0.01" placeholder="0.00" value={marketVal} onChange={(e) => setMarketVal(e.target.value)} className={`w-full border rounded-lg p-3 text-[13px] font-medium ${inputBgClass}`} />
                         </div>
                     </div>
 
-                    <div className={`flex justify-end gap-3 pt-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                        <button type="button" onClick={handleClose} className={`px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer ${cancelBtnClass}`}>Cancel</button>
-                        <button type="submit" className="px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer shadow-lg shadow-blue-500/20">Save & Intake</button>
+                    <div className={`flex justify-end gap-3 pt-4 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
+                        <button type="button" onClick={handleClose} className={`px-5 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer ${cancelBtnClass}`}>Cancel</button>
+                        <button type="submit" className="px-6 py-2.5 rounded-lg text-[13px] font-semibold bg-brand-600 hover:bg-brand-500 text-white cursor-pointer">Save & Intake</button>
                     </div>
                 </form>
             </div>

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` utilities follow the in-app theme switch (see src/lib/theme.tsx), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -10,30 +13,54 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #18181b;
   color-scheme: light;
 }
 
 :root.dark {
+  --background: #18181b;
+  --foreground: #f4f4f5;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* The one accent colour. Everything else is neutral or carries a status meaning. */
+@theme {
+  --color-brand-50: #f4f1fe;
+  --color-brand-100: #ece7fb;
+  --color-brand-200: #d9cff7;
+  --color-brand-300: #c3b3f5;
+  --color-brand-400: #a58df0;
+  --color-brand-500: #6d3fe0;
+  --color-brand-600: #5b2bd6;
+  --color-brand-700: #4a1fb8;
+  --color-brand-800: #3d1f8f;
+  --color-brand-900: #2f1a6b;
+  --color-brand-950: #221449;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+:where(button, a, input, select, textarea, label, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+/* iPhones zoom the page when a focused field is smaller than 16px. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
