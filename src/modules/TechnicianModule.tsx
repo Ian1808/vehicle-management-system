@@ -5,19 +5,21 @@ import { createClient } from '@/utils/supabase/client'
 import { addWatermarkToFile } from '@/utils/watermark'
 import { errorMessage } from '@/lib/errors'
 import { useTheme } from '@/lib/theme'
+import { EXTRA_GROUP_LABELS, extraPhotoCategory, extraPhotoGroup, extraPhotoLabel, type ExtraPhotoGroup } from '@/lib/extraPhotos'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { uniqueFileSuffix } from '@/lib/uploadUtils'
-import { getPhotoStageRules, getStageTab } from '@/lib/photoStages'
+import { getPhotoStageRules, getStageTab, type PhotoGroupKey } from '@/lib/photoStages'
 import { completeAssignment, type VehicleAssignment } from '@/services/assignmentService'
 import Toast from '@/components/ui/Toast'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PreviewModal from '@/components/ui/PreviewModal'
 import PhotoThumb from '@/components/ui/PhotoThumb'
 import Card from '@/components/ui/Card'
-import StatusBadge from '@/components/ui/StatusBadge'
+import Plate from '@/components/ui/Plate'
+import { StagePanel } from '@/components/ui/StageProgress'
+import VehicleTable from '@/components/ui/VehicleTable'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
-import ResponsiveTable from '@/components/ui/ResponsiveTable'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
@@ -25,6 +27,7 @@ import { fileSrc } from '@/lib/fileAccess'
 import { isReleased } from '@/lib/vehicleRules'
 import { fetchVehicleStatus } from '@/services/vehicleService'
 import PhotoEvidenceCell from '@/components/technician/PhotoEvidenceCell'
+import Icon from '@/components/ui/Icon'
 
 type Vehicle = {
     id: string
@@ -69,7 +72,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     const [toast, setToast] = useState<ToastState>(null)
     const [confirmModal, setConfirmModal] = useState<ConfirmState>(null)
     const [previewMedia, setPreviewMedia] = useState<PreviewState>(null)
-    const [photoGroup, setPhotoGroup] = useState<'before' | 'after' | 'additional'>('before')
+    const [photoGroup, setPhotoGroup] = useState<PhotoGroupKey>('before')
     const { isDark } = useTheme()
 
     // Additional Evidence Photos State
@@ -91,15 +94,15 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
             .filter(m => m.media_type === phase)
             .map(m => ({
                 url: m.file_url,
-                title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before' : 'After'})`,
+                title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before Repair' : 'After Repair'})`,
             }))
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
 
-    function openAdditionalGallery(clickedUrl: string) {
-        const items = additionalPhotos.map(item => ({
+    function openExtraGallery(clickedUrl: string) {
+        const items = activeExtraPhotos.map(item => ({
             url: item.file_url,
-            title: `${selectedVehicle?.plate_number ?? ''} - ${item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')} (Additional)`,
+            title: `${selectedVehicle?.plate_number ?? ''} - ${extraPhotoLabel(item.category)} (${EXTRA_GROUP_LABELS[activeExtraGroup ?? 'additional']})`,
         }))
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
@@ -230,7 +233,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
 
         const catLabel = PHOTO_CATEGORIES.find(c => c.key === categoryKey)?.label || categoryKey
-        const phaseLabel = mediaType === 'photo_before' ? 'BEFORE Repair' : 'AFTER Repair'
+        const phaseLabel = mediaType === 'photo_before' ? 'Before Repair' : 'After Repair'
 
         setConfirmModal({
             title: 'Confirm Photo Upload',
@@ -253,7 +256,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
 
         setPendingAdditionalFile(file)
-        setCustomPhotoLabel('Additional Detail')
+        setCustomPhotoLabel('')
         setShowLabelModal(true)
         e.target.value = ''
     }
@@ -262,14 +265,13 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         if (!pendingAdditionalFile || !selectedVehicle) return
         setShowLabelModal(false)
 
-        const labelClean = customPhotoLabel.trim() || 'Additional Detail'
-        const labelKey = labelClean.toLowerCase().replace(/[^a-z0-9]/g, '_')
-        const categoryKey = `extra_${labelKey}_${crypto.randomUUID().slice(0, 8)}`
+        const group = activeExtraGroup ?? 'additional'
+        const categoryKey = extraPhotoCategory(group, customPhotoLabel)
 
         setConfirmModal({
-            title: 'Upload Additional Photo',
-            message: `Upload and watermark additional photo labeled "${labelClean}"?`,
-            confirmText: 'Upload Additional Photo',
+            title: `Upload ${EXTRA_GROUP_LABELS[group]} Photo`,
+            message: `Watermark and upload this photo as "${extraPhotoLabel(categoryKey)}"?`,
+            confirmText: 'Upload Photo',
             confirmVariant: 'primary',
             onConfirm: () => executePhotoUpload(pendingAdditionalFile, categoryKey, 'photo_additional'),
         })
@@ -285,7 +287,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         showToast(`Watermarking & uploading photo...`, 'success')
 
         try {
-            const phaseText = mediaType === 'photo_before' ? 'BEFORE' : mediaType === 'photo_after' ? 'AFTER' : 'EXTRA EVIDENCE'
+            const phaseText = mediaType === 'photo_before' ? 'BEFORE' : mediaType === 'photo_after' ? 'AFTER' : extraPhotoGroup({ media_type: mediaType, category: categoryKey }) === 'repairing' ? 'REPAIRING' : 'EXTRA EVIDENCE'
             const watermarkText = `CONFIDENTIAL • ${selectedVehicle.plate_number} • ${categoryKey.toUpperCase()} • ${phaseText}`
             const fileToUpload = await addWatermarkToFile(file, watermarkText)
 
@@ -308,13 +310,14 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
             const { data: publicURLData } = supabase.storage.from('vehicle-files').getPublicUrl(uploadData.path)
 
-            await supabase.from('vehicle_media').insert([{
+            const { error: insertErr } = await supabase.from('vehicle_media').insert([{
                 vehicle_id: selectedVehicle.id,
                 media_type: mediaType,
                 category: categoryKey,
                 file_url: publicURLData.publicUrl,
                 uploaded_by: currentUserId,
             }])
+            if (insertErr) throw insertErr
 
             showToast('Photo uploaded successfully!', 'success')
             const { data: updatedMedia } = await supabase.from('vehicle_media').select('*').eq('vehicle_id', selectedVehicle.id)
@@ -328,9 +331,9 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
     function handleRemovePhoto(item: MediaItem) {
         if (!selectedVehicle) return
-        const phase = item.media_type === 'photo_before' ? 'BEFORE' : item.media_type === 'photo_after' ? 'AFTER' : 'ADDITIONAL'
+        const phase = item.media_type === 'photo_before' ? 'before repair' : item.media_type === 'photo_after' ? 'after repair' : extraPhotoGroup(item) ?? 'additional'
         const catLabel = item.media_type === 'photo_additional'
-            ? item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')
+            ? extraPhotoLabel(item.category)
             : (PHOTO_CATEGORIES.find(c => c.key === item.category)?.label || item.category)
         setConfirmModal({
             title: 'Remove Photo',
@@ -364,12 +367,12 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     const totalAngles = PHOTO_CATEGORIES.length
     const beforeCapturedAngles = PHOTO_CATEGORIES.filter(c => mediaItems.some(m => m.media_type === 'photo_before' && m.category === c.key)).length
     const afterCapturedAngles = PHOTO_CATEGORIES.filter(c => mediaItems.some(m => m.media_type === 'photo_after' && m.category === c.key)).length
-    const additionalPhotos = mediaItems.filter(m => m.media_type === 'photo_additional')
-    const allBeforeCaptured = beforeCapturedAngles === totalAngles
-    const allAfterCaptured = afterCapturedAngles === totalAngles
+    const additionalPhotos = mediaItems.filter(m => extraPhotoGroup(m) === 'additional')
+    const repairingPhotos = mediaItems.filter(m => extraPhotoGroup(m) === 'repairing')
     const stage = selectedVehicle ? getPhotoStageRules(selectedVehicle.status) : null
     const beforeMode = stage?.before ?? 'readonly'
     const afterMode = stage?.after ?? 'readonly'
+    const repairingMode = stage?.repairing ?? 'readonly'
     const additionalMode = stage?.additional ?? 'readonly'
     const showBeforeSection = beforeMode !== 'hidden'
     const showAfterSection = afterMode !== 'hidden'
@@ -377,22 +380,25 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     // Photo evidence tabs — one group at a time (same pattern as Front Desk)
     const photoGroups = [
         { key: 'before' as const, label: 'Before Repair', count: beforeCapturedAngles, total: totalAngles, shown: showBeforeSection },
+        { key: 'repairing' as const, label: EXTRA_GROUP_LABELS.repairing, count: repairingPhotos.length, total: 0, shown: repairingMode !== 'hidden' },
         { key: 'after' as const, label: 'After Repair', count: afterCapturedAngles, total: totalAngles, shown: showAfterSection },
         { key: 'additional' as const, label: 'Additional', count: additionalPhotos.length, total: 0, shown: additionalMode !== 'hidden' },
     ].filter(g => g.shown)
     const activePhotoGroup = photoGroups.some(g => g.key === photoGroup) ? photoGroup : (photoGroups[0]?.key ?? null)
     const activeGroupMeta = photoGroups.find(g => g.key === activePhotoGroup)
-    const activeGroupMode = activePhotoGroup === 'before' ? beforeMode : activePhotoGroup === 'after' ? afterMode : additionalMode
+    const activeGroupMode = activePhotoGroup === 'before' ? beforeMode : activePhotoGroup === 'after' ? afterMode : activePhotoGroup === 'repairing' ? repairingMode : additionalMode
+    const activeExtraGroup: ExtraPhotoGroup | null = activePhotoGroup === 'repairing' || activePhotoGroup === 'additional' ? activePhotoGroup : null
+    const activeExtraPhotos = activeExtraGroup === 'repairing' ? repairingPhotos : additionalPhotos
 
     function handleStartRepair() {
         if (!selectedVehicle) return
         const missing = totalAngles - beforeCapturedAngles
         const incomplete = missing > 0
         setConfirmModal({
-            title: incomplete ? '⚠️ Photos Not Fully Submitted' : 'Start Repair',
+            title: incomplete ? 'Photos Not Fully Submitted' : 'Start Repair',
             message: incomplete
-                ? `Only ${beforeCapturedAngles}/${totalAngles} 'Before' photos captured — ${missing} angle(s) missing. Submit anyway and move ${selectedVehicle.plate_number} to IN REPAIR? The evidence set will stay incomplete.`
-                : `All ${totalAngles} 'Before' photos captured. Move ${selectedVehicle.plate_number} to IN REPAIR?`,
+                ? `Only ${beforeCapturedAngles}/${totalAngles} before repair photos taken — ${missing} angle(s) missing. Submit anyway and move ${selectedVehicle.plate_number} to Repairing? The evidence set will stay incomplete.`
+                : `All ${totalAngles} before repair photos taken. Move ${selectedVehicle.plate_number} to Repairing?`,
             confirmText: incomplete ? 'Submit Anyway' : 'Start Repair',
             confirmVariant: incomplete ? 'danger' : 'success',
             onConfirm: async () => {
@@ -400,7 +406,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                 try {
                     await supabase.from('vehicles').update({ status: 'in_repair' }).eq('id', selectedVehicle.id)
                     setSelectedVehicle({ ...selectedVehicle, status: 'in_repair' })
-                    showToast(incomplete ? `Submitted with ${beforeCapturedAngles}/${totalAngles} Before photos — vehicle moved to In Repair.` : 'Vehicle moved to In Repair!', 'success')
+                    showToast(incomplete ? `Submitted with ${beforeCapturedAngles}/${totalAngles} before repair photos. Vehicle moved to Repairing.` : 'Vehicle moved to Repairing!', 'success')
                 } catch (err) {
                     showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
                 }
@@ -412,7 +418,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         if (!selectedVehicle) return
         setConfirmModal({
             title: 'Finish Repair',
-            message: `Mark ${selectedVehicle.plate_number} as REPAIR COMPLETE and move to Pending After Photos?`,
+            message: `Mark ${selectedVehicle.plate_number} as repaired and move it to After Repair?`,
             confirmText: 'Finish Repair',
             confirmVariant: 'primary',
             onConfirm: async () => {
@@ -420,7 +426,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                 try {
                     await supabase.from('vehicles').update({ status: 'pending_after_photos' }).eq('id', selectedVehicle.id)
                     setSelectedVehicle({ ...selectedVehicle, status: 'pending_after_photos' })
-                    showToast('Vehicle moved to Pending After Photos!', 'success')
+                    showToast('Vehicle moved to After Repair!', 'success')
                 } catch (err) {
                     showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
                 }
@@ -433,10 +439,10 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         const missing = totalAngles - afterCapturedAngles
         const incomplete = missing > 0
         setConfirmModal({
-            title: incomplete ? '⚠️ Photos Not Fully Submitted' : 'Mark Completed',
+            title: incomplete ? 'Photos Not Fully Submitted' : 'Mark Completed',
             message: incomplete
-                ? `Only ${afterCapturedAngles}/${totalAngles} 'After' photos captured — ${missing} angle(s) missing. Submit anyway and mark ${selectedVehicle.plate_number} as COMPLETED? The evidence set will stay incomplete.`
-                : `All ${totalAngles} 'After' photos captured. Mark ${selectedVehicle.plate_number} as COMPLETED?`,
+                ? `Only ${afterCapturedAngles}/${totalAngles} after repair photos taken — ${missing} angle(s) missing. Submit anyway and mark ${selectedVehicle.plate_number} as COMPLETED? The evidence set will stay incomplete.`
+                : `All ${totalAngles} after repair photos taken. Mark ${selectedVehicle.plate_number} as COMPLETED?`,
             confirmText: incomplete ? 'Submit Anyway' : 'Mark Completed',
             confirmVariant: incomplete ? 'danger' : 'success',
             onConfirm: async () => {
@@ -444,13 +450,28 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                 try {
                     await supabase.from('vehicles').update({ status: 'completed' }).eq('id', selectedVehicle.id)
                     setSelectedVehicle({ ...selectedVehicle, status: 'completed' })
-                    showToast(incomplete ? `Submitted with ${afterCapturedAngles}/${totalAngles} After photos — vehicle marked Completed.` : 'Vehicle marked as Completed!', 'success')
+                    showToast(incomplete ? `Submitted with ${afterCapturedAngles}/${totalAngles} after repair photos. Vehicle marked Completed.` : 'Vehicle marked as Completed!', 'success')
                 } catch (err) {
                     showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
                 }
             }
         })
     }
+
+    // What the bottom bar offers at each stage. While angles are missing it leads with
+    // the next photo; moving on early stays possible and asks for confirmation.
+    const nextAction =
+        selectedVehicle?.status === 'pending_before_photos'
+            ? { run: handleStartRepair, label: 'Start repair', complete: beforeCapturedAngles === totalAngles, early: `Start repair with ${beforeCapturedAngles} of ${totalAngles} photos` }
+            : selectedVehicle?.status === 'in_repair'
+              ? { run: handleFinishRepair, label: 'Finish repair', complete: true, early: '' }
+              : selectedVehicle?.status === 'pending_after_photos'
+                ? { run: handleCompleteVehicle, label: 'Mark completed', complete: afterCapturedAngles === totalAngles, early: `Complete with ${afterCapturedAngles} of ${totalAngles} photos` }
+                : null
+    const capturePhase = activeGroupMode === 'edit' && (activePhotoGroup === 'before' || activePhotoGroup === 'after') ? activePhotoGroup : null
+    const nextAngle = capturePhase
+        ? PHOTO_CATEGORIES.find(cat => !mediaItems.some(m => m.media_type === `photo_${capturePhase}` && m.category === cat.key))
+        : undefined
 
     async function handleDownload(url: string, title: string) {
         try {
@@ -597,8 +618,8 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
     }
 
-    const bgClass = isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'
-    const innerCard = isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'
+    const bgClass = 'bg-background text-foreground'
+    const innerCard = isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
 
     return (
         <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}transition-colors duration-200 ${bgClass}`}>
@@ -618,27 +639,28 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
             {/* Custom Label Dialog Modal */}
             {showLabelModal && (
-                <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                    <div className={`border rounded-3xl shadow-2xl max-w-sm w-full p-6 ${isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'}`}>
-                        <h3 className={`text-base font-extrabold mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>Label Additional Photo</h3>
-                        <p className={`text-xs mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Enter a clear description for this extra evidence photo:</p>
+                <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                    <div className={`border rounded-xl shadow-xl max-w-sm w-full p-6 ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'}`}>
+                        <h3 className={`text-base font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Label this photo</h3>
+                        <p className={`text-[13px] mb-4 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>What does it show?</p>
                         <input
                             type="text"
                             value={customPhotoLabel}
                             onChange={(e) => setCustomPhotoLabel(e.target.value)}
-                            placeholder="e.g. Scratched Bumper Detail"
-                            className={`w-full border rounded-xl p-3 text-xs mb-6 focus:outline-none focus:ring-2 focus:ring-purple-500 ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-300 text-slate-800'}`}
+                            aria-label="Photo label"
+                            placeholder={activeExtraGroup === 'repairing' ? 'e.g. New bumper fitted' : 'e.g. Scratched bumper'}
+                            className={`w-full border rounded-lg p-3 text-[13px] mb-6 focus:outline-none focus:ring-2 focus:ring-brand-500 ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-300 text-zinc-800'}`}
                         />
                         <div className="flex gap-3">
                             <button
                                 onClick={() => setShowLabelModal(false)}
-                                className={`w-1/2 py-2.5 rounded-xl text-xs font-bold cursor-pointer border ${isDark ? 'text-slate-300 bg-slate-800 border-slate-700' : 'text-slate-600 bg-slate-100 border-slate-200'}`}
+                                className={`w-1/2 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer border ${isDark ? 'text-zinc-300 bg-zinc-800 border-zinc-700' : 'text-zinc-600 bg-zinc-100 border-zinc-200'}`}
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={confirmAdditionalPhotoUpload}
-                                className="w-1/2 py-2.5 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow-md cursor-pointer"
+                                className="w-1/2 py-2.5 rounded-lg text-[13px] font-semibold text-white bg-brand-600 hover:bg-brand-500 cursor-pointer"
                             >
                                 Continue
                             </button>
@@ -652,8 +674,8 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title={`My Third-Party Assignments${specialty ? ` — ${specialty}` : ''}`}
-                            subtitle="Only vehicles assigned to you appear here. Upload photos of your completed work into the vehicle's additional evidence, then mark your part done."
+                            title={`My jobs${specialty ? `: ${specialty}` : ''}`}
+                            subtitle="Only vehicles assigned to you appear here. Add a photo of the finished work, then mark your part complete."
                         />
 
                         {myAssignments.length === 0 ? (
@@ -665,24 +687,24 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                     const locked = isReleased(a.vehicles?.status)
                                     const plate = a.vehicles?.plate_number || 'Unknown'
                                     return (
-                                        <Card key={a.id} isDark={isDark} className="p-5 flex flex-col justify-between shadow-xl">
+                                        <Card key={a.id} isDark={isDark} className="p-5 flex flex-col justify-between">
                                             <div>
                                                 <div className="flex items-center justify-between gap-2 mb-2">
-                                                    <h3 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{plate}</h3>
-                                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${done
-                                                        ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
-                                                        : 'bg-amber-950 text-amber-300 border-amber-800'
+                                                    <h3><Plate value={plate} size="md" /></h3>
+                                                    <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${done
+                                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
+                                                        : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
                                                         }`}>
-                                                        {done ? '✓ Completed' : 'Pending'}
+                                                        {done ? 'Completed' : 'Pending'}
                                                     </span>
                                                 </div>
-                                                <p className={`text-xs font-semibold mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{a.vehicles?.make_model_year || '—'}</p>
+                                                <p className={`text-[13px] font-medium mb-3 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{a.vehicles?.make_model_year || '—'}</p>
                                                 {a.specialty && (
-                                                    <span className={`inline-block mb-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${isDark ? 'bg-purple-950 text-purple-300 border-purple-800/60' : 'bg-purple-50 text-purple-600 border-purple-200'}`}>
-                                                        🔧 {a.specialty}
+                                                    <span className={`inline-block mb-3 px-2.5 py-1 rounded-md text-xs font-semibold border ${isDark ? 'bg-brand-950 text-brand-300 border-brand-800/60' : 'bg-brand-50 text-brand-600 border-brand-200'}`}>
+                                                        <Icon name="wrench" /> {a.specialty}
                                                     </span>
                                                 )}
-                                                <p className={`text-[11px] mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                <p className={`text-xs mb-4 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                                                     {done && a.completed_at ? `Completed ${new Date(a.completed_at).toLocaleString()}` : `Assigned ${new Date(a.created_at).toLocaleString()}`}
                                                 </p>
                                                 {(assignmentPhotos[a.id] || []).length > 0 ? (
@@ -700,7 +722,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                                             index: idx,
                                                                         })}
                                                                         title="View full photo"
-                                                                        className={`block w-16 h-16 rounded-lg overflow-hidden border cursor-zoom-in hover:opacity-85 transition-opacity ${isDark ? 'border-slate-700' : 'border-slate-300'}`}
+                                                                        className={`block w-16 h-16 rounded-lg overflow-hidden border cursor-zoom-in hover:opacity-85 transition-opacity ${isDark ? 'border-zinc-700' : 'border-zinc-300'}`}
                                                                     >
                                                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                                                         <img src={fileSrc(ph.file_url)} alt="Work evidence" className="w-full h-full object-cover" />
@@ -711,47 +733,47 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                                             onClick={() => requestRemoveThirdPartyPhoto(a, ph)}
                                                                             aria-label="Remove work photo"
                                                                             title="Remove this photo"
-                                                                            className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black leading-none flex items-center justify-center shadow-md cursor-pointer"
+                                                                            className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold leading-none flex items-center justify-center cursor-pointer"
                                                                         >
-                                                                            ✕
+                                                                            <Icon name="close" />
                                                                         </button>
                                                                     )}
                                                                 </div>
                                                             ))}
                                                         </div>
-                                                        <p className={`mt-1.5 text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                        <p className={`mt-1.5 text-xs font-semibold ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                                                             {assignmentPhotos[a.id].length} photo{assignmentPhotos[a.id].length > 1 ? 's' : ''} attached · tap to view
                                                         </p>
                                                     </div>
                                                 ) : (
-                                                    <p className={`mb-3 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold uppercase ${isDark ? 'border-amber-800 bg-amber-950/40 text-amber-300' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
-                                                        {locked ? 'No work photo was attached' : '⚠ Attach a work photo to enable completion'}
+                                                    <p className={`mb-3 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${isDark ? 'border-amber-800 bg-amber-950/40 text-amber-300' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
+                                                        {locked ? 'No work photo was attached' : 'Attach a work photo to enable completion'}
                                                     </p>
                                                 )}
                                             </div>
                                             {locked ? (
-                                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                                    🔒 Vehicle is Road Ready — view only.
+                                                <p className="text-xs font-semibold text-zinc-500">
+                                                    <Icon name="lock" /> Vehicle is Road Ready — view only.
                                                 </p>
                                             ) : (
                                                 <div className="flex flex-wrap gap-2">
                                                     <label
                                                         htmlFor={`3p-upload-${a.id}`}
-                                                        className={`flex-1 text-center px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark
-                                                            ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
-                                                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                                                        className={`flex-1 text-center px-3 py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark
+                                                            ? 'bg-zinc-800 hover:bg-zinc-700 text-white border-zinc-700'
+                                                            : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border-zinc-200'
                                                             }`}
                                                     >
-                                                        {uploadingKey === `3p_${a.id}` ? 'Uploading…' : done ? '➕ Add Photo' : '📁 Upload Photo'}
+                                                        {uploadingKey === `3p_${a.id}` ? 'Uploading…' : done ? 'Add Photo' : 'Upload Photo'}
                                                     </label>
                                                     <label
                                                         htmlFor={`3p-camera-${a.id}`}
-                                                        className={`flex-1 text-center px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark
-                                                            ? 'bg-blue-950 hover:bg-blue-900 text-blue-300 border-blue-800'
-                                                            : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200'
+                                                        className={`flex-1 text-center px-3 py-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark
+                                                            ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800'
+                                                            : 'bg-brand-50 hover:bg-brand-100 text-brand-600 border-brand-200'
                                                             }`}
                                                     >
-                                                        📷 Take Photo
+                                                        <Icon name="camera" /> Take Photo
                                                     </label>
                                                     <input id={`3p-upload-${a.id}`} type="file" accept="image/*" className="hidden" onChange={(e) => handleThirdPartyUpload(a, e.target.files?.[0] || null)} />
                                                     <input id={`3p-camera-${a.id}`} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleThirdPartyUpload(a, e.target.files?.[0] || null)} />
@@ -760,19 +782,19 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                             onClick={() => requestMarkAssignmentComplete(a)}
                                                             disabled={(assignmentPhotos[a.id] || []).length === 0}
                                                             title={(assignmentPhotos[a.id] || []).length === 0 ? 'Upload at least one work photo first' : 'Mark your part complete'}
-                                                            className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold transition-colors ${(assignmentPhotos[a.id] || []).length > 0
-                                                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
-                                                                : isDark ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
+                                                            className={`w-full px-3 py-2.5 rounded-lg text-[13px] font-semibold transition-colors ${(assignmentPhotos[a.id] || []).length > 0
+                                                                ? 'bg-brand-600 hover:bg-brand-500 text-white cursor-pointer'
+                                                                : isDark ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed' : 'bg-zinc-200 text-zinc-500 dark:text-zinc-400 cursor-not-allowed'}`}
                                                         >
-                                                            ✓ Mark Part Complete
+                                                            <Icon name="check" /> Mark Part Complete
                                                         </button>
                                                     )}
                                                     {done ? (
-                                                        <p className={`w-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                                                        <p className={`w-full text-xs font-semibold mt-0.5 ${isDark ? 'text-zinc-500' : 'text-zinc-500'}`}>
                                                             Completed — photos are locked. You can still add more evidence.
                                                         </p>
                                                     ) : (
-                                                        <p className={`w-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                                                        <p className={`w-full text-xs font-semibold mt-0.5 ${isDark ? 'text-zinc-500' : 'text-zinc-500'}`}>
                                                             Pending — upload or remove photos freely, then mark part complete.
                                                         </p>
                                                     )}
@@ -786,134 +808,90 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                     </div>
                 ) : selectedVehicle ? (
                     <div>
-                        <div className="flex justify-between items-center mb-6">
-                            <button onClick={() => setSelectedVehicle(null)} className={`text-xs font-bold px-3.5 py-2 rounded-xl border cursor-pointer ${isDark ? 'border-slate-800 bg-slate-950 text-emerald-400' : 'border-slate-200 bg-white text-emerald-600'}`}>
-                                &larr; Back to Workshop Queue
-                            </button>
-                        </div>
+                        <button onClick={() => setSelectedVehicle(null)} className="-ml-1 mb-3 flex min-h-11 cursor-pointer items-center gap-1 text-[15px] text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
+                            <Icon name="back" /> My jobs
+                        </button>
 
-                        <Card isDark={isDark} className="p-5 sm:p-8 mb-8 shadow-2xl">
-                            <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                                <div>
-                                    <h2 className={`text-2xl sm:text-3xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedVehicle.plate_number}</h2>
-                                    <p className={`mt-1 font-semibold text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{selectedVehicle.make_model_year}</p>
-                                    <p className={`text-xs font-mono mt-2 inline-block px-3 py-1 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-                                        VIN: <span className={isDark ? 'text-white' : 'text-slate-900'}>{selectedVehicle.chassis_number}</span>
-                                    </p>
-                                </div>
-                                <StatusBadge status={selectedVehicle.status} />
+                        <StagePanel status={selectedVehicle.status}>
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                            <h2><Plate value={selectedVehicle.plate_number} size="lg" /></h2>
+                            <div className="min-w-0">
+                                <p className="text-lg font-semibold leading-snug">{selectedVehicle.make_model_year}</p>
+                                <p className="break-all text-sm text-zinc-600 dark:text-zinc-400">VIN {selectedVehicle.chassis_number}</p>
                             </div>
+                        </div>
+                        </StagePanel>
 
-                            {/* Photo completeness banner — informational only, not blocking */}
-                            {selectedVehicle.status === 'pending_before_photos' && !allBeforeCaptured && (
-                                <div className={`mt-6 px-5 py-3.5 rounded-2xl border flex items-center gap-3 text-xs font-bold ${isDark ? 'bg-amber-950/60 border-amber-800/70 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-800'}`}>
-                                    <span>⚠️</span>
-                                    <span>Incomplete: {beforeCapturedAngles}/{totalAngles} ‘Before’ photos captured. Not compulsory — you can still submit, and you’ll be asked to confirm.</span>
-                                </div>
-                            )}
-                            {selectedVehicle.status === 'pending_after_photos' && !allAfterCaptured && (
-                                <div className={`mt-6 px-5 py-3.5 rounded-2xl border flex items-center gap-3 text-xs font-bold ${isDark ? 'bg-amber-950/60 border-amber-800/70 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-800'}`}>
-                                    <span>⚠️</span>
-                                    <span>Incomplete: {afterCapturedAngles}/{totalAngles} ‘After’ photos captured. Not compulsory — you can still submit, and you’ll be asked to confirm.</span>
-                                </div>
-                            )}
-
-                            {/* Stage advancement — always available; incomplete sets confirm first */}
-                            {selectedVehicle.status === 'pending_before_photos' && (
-                                <button onClick={handleStartRepair} className="mt-6 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3.5 rounded-2xl text-sm shadow-lg cursor-pointer transition-colors">
-                                    {allBeforeCaptured ? 'Complete “Before” Photos → Start Repair' : `⚠️ Submit Incomplete “Before” Photos (${beforeCapturedAngles}/${totalAngles}) → Start Repair`}
-                                </button>
-                            )}
-                            {selectedVehicle.status === 'in_repair' && (
-                                <button onClick={handleFinishRepair} className="mt-6 w-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold py-3.5 rounded-2xl text-sm shadow-lg cursor-pointer transition-colors">
-                                    Finish Repair → Pending After Photos
-                                </button>
-                            )}
-                            {selectedVehicle.status === 'pending_after_photos' && (
-                                <button onClick={handleCompleteVehicle} className="mt-6 w-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold py-3.5 rounded-2xl text-sm shadow-lg cursor-pointer transition-colors">
-                                    {allAfterCaptured ? 'Complete “After” Photos → Mark Completed' : `⚠️ Submit Incomplete “After” Photos (${afterCapturedAngles}/${totalAngles}) → Mark Completed`}
-                                </button>
-                            )}
-                            {selectedVehicle.status === 'completed' && (
-                                <div className={`mt-6 px-5 py-3.5 rounded-2xl border text-center text-xs font-extrabold ${isDark ? 'bg-emerald-950/60 border-emerald-800/70 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-700'}`}>
-                                    ✓ Vehicle Completed
-                                </div>
-                            )}
-
+                        <div>
                             {/* Photo evidence — tabbed: Before / After / Additional, one group at a time */}
                             {photoGroups.length > 0 && (
-                                <div className="pt-8 space-y-6">
-                                    <div className="flex flex-wrap items-center justify-between gap-3">
-                                        <h3 className={`text-sm font-extrabold tracking-wider uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>Workshop Inspection Evidence</h3>
-                                        {activeGroupMeta && (
-                                            <span
-                                                data-testid="active-stage-badge"
-                                                className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full border ${activeGroupMode === 'edit'
-                                                    ? isDark ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                    : isDark ? 'bg-slate-800 text-slate-400 border-slate-700' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
-                                            >
-                                                {activeGroupMeta.label} stage · {activeGroupMode === 'edit' ? 'Open for input' : 'Read-only'}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
+                                <div className="space-y-5 pt-4">
+                                    <div className="no-scrollbar flex gap-6 overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
                                         {photoGroups.map(g => (
                                             <button
                                                 key={g.key}
                                                 type="button"
+                                                aria-pressed={activePhotoGroup === g.key}
                                                 onClick={() => setPhotoGroup(g.key)}
-                                                className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold border cursor-pointer transition-colors ${activePhotoGroup === g.key ? 'bg-blue-600 text-white border-blue-600' : isDark ? 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white' : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'}`}
+                                                className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-2 text-[15px] ${activePhotoGroup === g.key ? 'border-brand-600 font-semibold dark:border-brand-400' : 'border-transparent text-zinc-600 dark:text-zinc-400'}`}
                                             >
-                                                {g.label} · {g.count}{g.total ? `/${g.total}` : ''}
+                                                {g.label}{!g.total && g.count ? ` (${g.count})` : ''}
                                             </button>
                                         ))}
                                     </div>
 
-                                    {(activePhotoGroup === 'before' || activePhotoGroup === 'after') && (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                                            {PHOTO_CATEGORIES.map((cat) => {
-                                                const mediaType = activePhotoGroup === 'before' ? 'photo_before' : 'photo_after'
-                                                const item = mediaItems.find(m => m.media_type === mediaType && m.category === cat.key)
-
-                                                return (
-                                                    <div key={cat.key} className={`border rounded-2xl p-4 sm:p-5 ${innerCard}`}>
-                                                        <p className={`text-xs font-extrabold uppercase mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>{cat.label}</p>
-
-                                                        <div className="grid grid-cols-1 gap-4">
-                                                            <PhotoEvidenceCell
-                                                                isDark={isDark}
-                                                                phase={activePhotoGroup}
-                                                                isCaptured={!!item}
-                                                                photoUrl={item?.file_url}
-                                                                readonly={activePhotoGroup === 'before' ? beforeMode === 'readonly' : afterMode === 'readonly'}
-                                                                onView={() => openPhaseGallery(mediaType, item!.file_url)}
-                                                                onRemove={() => handleRemovePhoto(item!)}
-                                                                onFileChange={(e) => handlePhotoSelect(e, cat.key, mediaType)}
-                                                                inputId={`upload-${activePhotoGroup}-${cat.key}`}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
+                                    {activeGroupMeta && activeGroupMeta.total > 0 && (
+                                        <div>
+                                            <div className="flex items-baseline justify-between text-[15px]">
+                                                <span className="font-semibold" data-testid="active-stage-badge">
+                                                    {activeGroupMeta.label} photos{activeGroupMode === 'edit' ? '' : ' (view only)'}
+                                                </span>
+                                                <span className="tabular-nums">{activeGroupMeta.count} of {activeGroupMeta.total}</span>
+                                            </div>
+                                            <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
+                                                <div className="h-full rounded-full bg-brand-600 transition-[width] dark:bg-brand-400" style={{ width: `${(activeGroupMeta.count / activeGroupMeta.total) * 100}%` }} />
+                                            </div>
                                         </div>
                                     )}
 
-                                    {activePhotoGroup === 'additional' && (
+                                    {(activePhotoGroup === 'before' || activePhotoGroup === 'after') && (
+                                        <ul className="grid grid-cols-1 gap-x-12 rounded-xl border border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-900 sm:px-5 lg:grid-cols-2">
+                                            {PHOTO_CATEGORIES.map((cat) => {
+                                                const mediaType = activePhotoGroup === 'before' ? 'photo_before' : 'photo_after'
+                                                const item = mediaItems.find(m => m.media_type === mediaType && m.category === cat.key)
+                                                return (
+                                                    <PhotoEvidenceCell
+                                                        key={cat.key}
+                                                        label={cat.label}
+                                                        phase={activePhotoGroup}
+                                                        isCaptured={!!item}
+                                                        photoUrl={item?.file_url}
+                                                        readonly={activeGroupMode === 'readonly'}
+                                                        onView={() => openPhaseGallery(mediaType, item!.file_url)}
+                                                        onRemove={() => handleRemovePhoto(item!)}
+                                                        onFileChange={(e) => handlePhotoSelect(e, cat.key, mediaType)}
+                                                        inputId={`upload-${activePhotoGroup}-${cat.key}`}
+                                                    />
+                                                )
+                                            })}
+                                        </ul>
+                                    )}
+
+                                    {activeExtraGroup && (
                                         <div className="space-y-4">
-                                            <div className={`border rounded-2xl p-4 sm:p-5 ${innerCard}`}>
+                                            <div className={`border rounded-xl p-4 sm:p-5 ${innerCard}`}>
                                                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                                                     <div>
-                                                        <h3 className={`font-bold text-sm uppercase tracking-wider ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>Additional Evidence Photos</h3>
-                                                        <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Upload close-up damage details, part codes, or extra inspection angles.</p>
+                                                        <h3 className={`font-semibold text-sm ${isDark ? 'text-brand-300' : 'text-brand-700'}`}>{EXTRA_GROUP_LABELS[activeExtraGroup]} photos</h3>
+                                                        <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{activeExtraGroup === 'repairing' ? 'Show the work as it happens. Optional, add as many as you like.' : 'Close-ups of damage, part codes or extra angles.'}</p>
                                                     </div>
-                                                    {additionalMode === 'edit' && (
+                                                    {activeGroupMode === 'edit' && (
                                                         <div className="flex gap-2">
                                                             <label
                                                                 htmlFor="tech-input-additional"
-                                                                className="text-xs bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-1.5 rounded-xl font-bold cursor-pointer shadow inline-block transition-colors"
+                                                                className="text-[13px] bg-brand-600 hover:bg-brand-500 text-white px-4 min-h-11 rounded-lg font-semibold cursor-pointer inline-flex items-center transition-colors"
                                                             >
-                                                                {uploadingKey ? 'Uploading…' : '📷 Take Photo'}
+                                                                {uploadingKey ? 'Uploading…' : 'Take Photo'}
                                                             </label>
                                                             <input
                                                                 id="tech-input-additional"
@@ -925,9 +903,9 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                             />
                                                             <label
                                                                 htmlFor="tech-input-additional-file"
-                                                                className={`text-xs px-3.5 py-1.5 rounded-xl font-bold cursor-pointer shadow inline-block transition-colors ${isDark ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'}`}
+                                                                className={`text-[13px] px-4 min-h-11 rounded-lg font-semibold cursor-pointer inline-flex items-center transition-colors ${isDark ? 'bg-zinc-700 hover:bg-zinc-600 text-white' : 'bg-zinc-200 hover:bg-zinc-300 text-zinc-700'}`}
                                                             >
-                                                                {uploadingKey ? 'Uploading…' : '📁 Upload'}
+                                                                {uploadingKey ? 'Uploading…' : 'Upload'}
                                                             </label>
                                                             <input
                                                                 id="tech-input-additional-file"
@@ -940,31 +918,30 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                     )}
                                                 </div>
 
-                                                {additionalPhotos.length === 0 ? (
-                                                    <div className={`border border-dashed rounded-xl p-4 text-center text-xs font-medium ${isDark ? 'bg-slate-950/50 border-slate-800 text-slate-500' : 'bg-slate-50 border-slate-300 text-slate-500'}`}>
-                                                        {additionalMode === 'edit' ? 'No additional evidence photos uploaded yet. Tap “+ Add Photo” to snap optional extra angles.' : 'No additional evidence photos uploaded by the technician.'}
+                                                {activeExtraPhotos.length === 0 ? (
+                                                    <div className={`border border-dashed rounded-lg p-4 text-center text-[13px] font-medium ${isDark ? 'bg-zinc-950/50 border-zinc-800 text-zinc-500' : 'bg-zinc-50 border-zinc-300 text-zinc-500'}`}>
+                                                        {activeGroupMode === 'edit' ? 'No photos yet. Take or upload one to add it.' : 'No photos were added.'}
                                                     </div>
                                                 ) : (
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                        {additionalPhotos.map((item) => {
-                                                            const displayTitle = item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')
+                                                        {activeExtraPhotos.map((item) => {
+                                                            const displayTitle = extraPhotoLabel(item.category)
                                                             return (
-                                                                <div key={item.id} className={`border rounded-xl p-3.5 flex flex-col justify-between gap-2.5 ${isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                                                                <div key={item.id} className={`border rounded-lg p-3.5 flex flex-col justify-between gap-2.5 ${isDark ? 'bg-zinc-950/80 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                                                                     <div className="flex items-center justify-between gap-2">
-                                                                        <p className={`text-xs font-bold capitalize ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>{displayTitle}</p>
-                                                                        <p className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>✓ Extra Evidence</p>
+                                                                        <p className={`text-[13px] font-semibold ${isDark ? 'text-brand-300' : 'text-brand-700'}`}>{displayTitle}</p>
                                                                     </div>
                                                                     <PhotoThumb
                                                                         url={item.file_url}
                                                                         alt={`${selectedVehicle?.plate_number ?? ''} - ${displayTitle}`}
-                                                                        onClick={() => openAdditionalGallery(item.file_url)}
+                                                                        onClick={() => openExtraGallery(item.file_url)}
                                                                         className="h-40"
                                                                     />
-                                                                    {additionalMode === 'edit' && (
+                                                                    {activeGroupMode === 'edit' && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => handleRemovePhoto(item)}
-                                                                            className={`text-[11px] px-2.5 py-1.5 rounded-lg font-bold border cursor-pointer ${isDark ? 'bg-rose-950 text-rose-400 border-rose-900' : 'bg-rose-50 text-rose-600 border-rose-200'}`}
+                                                                            className={`text-xs px-2.5 py-1.5 rounded-lg font-semibold border cursor-pointer ${isDark ? 'bg-rose-950 text-rose-400 border-rose-900' : 'bg-rose-50 text-rose-600 border-rose-200'}`}
                                                                         >
                                                                             Remove
                                                                         </button>
@@ -979,18 +956,38 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                     )}
                                 </div>
                             )}
-                        </Card>
+                        </div>
+
+                        {/* The one thing to do next, always within thumb reach on a phone */}
+                        {nextAction && (
+                            <div className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-zinc-200 bg-white px-4 pt-3 dark:bg-zinc-900 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 sm:-mx-6 sm:px-6">
+                                {nextAngle ? (
+                                    <div className="flex flex-col gap-1 sm:flex-row sm:gap-3">
+                                        <label
+                                            htmlFor={`upload-${activePhotoGroup}-${nextAngle.key}-cam`}
+                                            className="flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-[10px] bg-brand-600 px-4 text-[17px] font-semibold text-white hover:bg-brand-500"
+                                        >
+                                            <Icon name="camera" className="h-[22px] w-[22px]" />
+                                            {uploadingKey ? 'Uploading…' : `Next: ${nextAngle.label.toLowerCase().replace('(vin)', '(VIN)')}`}
+                                        </label>
+                                        <button type="button" onClick={nextAction.run} className="min-h-11 cursor-pointer rounded-[10px] px-4 text-[15px] font-medium text-zinc-700 underline underline-offset-2 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white">
+                                            {nextAction.early}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button type="button" onClick={nextAction.run} className="min-h-[52px] w-full cursor-pointer rounded-[10px] bg-brand-600 px-4 text-[17px] font-semibold text-white hover:bg-brand-500">
+                                        {nextAction.complete ? nextAction.label : nextAction.early}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div>
                         <SectionHeading
                             isDark={isDark}
-                            title="Active Workshop Vehicles"
-                            right={
-                                <span className={`text-xs font-bold px-3.5 py-1.5 rounded-full border ${isDark ? 'border-slate-700 bg-slate-800 text-slate-300' : 'border-slate-200 bg-white text-slate-600'}`}>
-                                    Queue: {vehicles.length} Vehicles
-                                </span>
-                            }
+                            title="My jobs"
+                            subtitle="Vehicles waiting for photos or being repaired. Open one to carry on."
                         />
 
                         {loading ? (
@@ -1000,7 +997,6 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                         ) : (
                             <>
                             <VehicleToolbar
-                                isDark={isDark}
                                 vehicles={vehicles}
                                 query={vehicleQuery}
                                 onQueryChange={setVehicleQuery}
@@ -1008,56 +1004,12 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                 onFiltersChange={setVehicleFilters}
                                 shown={filteredVehicles.length}
                                 total={vehicles.length}
-                                accent="emerald"
                                 placeholder="Search plate, model, VIN…"
                             />
                             {filteredVehicles.length === 0 ? (
                                 <EmptyState isDark={isDark} message="No vehicles match your search and filters." />
                             ) : (
-                            <>
-                            <div className="hidden md:block">
-                            <ResponsiveTable isDark={isDark} minWidth="min-w-[640px]">
-                                <thead>
-                                    <tr className={`text-[11px] uppercase font-bold border-b ${isDark ? 'text-slate-400 border-slate-800 bg-slate-900/80' : 'text-slate-500 border-slate-200 bg-slate-100'}`}>
-                                        <th className="p-4">Plate Number</th>
-                                        <th className="p-4">Make / Model / Year</th>
-                                        <th className="p-4">Current Status</th>
-                                        <th className="p-4 text-right">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody className={`divide-y text-xs font-medium ${isDark ? 'divide-slate-800 text-slate-300' : 'divide-slate-200 text-slate-700'}`}>
-                                    {filteredVehicles.map((v) => (
-                                        <tr key={v.id} onClick={() => setSelectedVehicle(v)} className={`transition-colors cursor-pointer ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
-                                            <td className="p-5 font-bold text-base text-emerald-400">{v.plate_number}</td>
-                                            <td className="p-5">{v.make_model_year}</td>
-                                            <td className="p-5">
-                                                <StatusBadge status={v.status} />
-                                            </td>
-                                            <td className="p-5 text-right">
-                                                <span className={`inline-block px-3.5 py-1.5 rounded-xl font-bold border ${isDark ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
-                                                    Open &rarr;
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </ResponsiveTable>
-                            </div>
-
-                            {/* Mobile card list — tap the card to open the vehicle */}
-                            <div className="md:hidden space-y-3">
-                                {filteredVehicles.map((v) => (
-                                    <div key={v.id} onClick={() => setSelectedVehicle(v)} className={`border rounded-2xl p-5 flex flex-col gap-3 cursor-pointer active:scale-[0.99] transition-transform ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-base font-bold text-emerald-400">{v.plate_number}</span>
-                                            <StatusBadge status={v.status} />
-                                        </div>
-                                        <p className={`text-sm font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{v.make_model_year}</p>
-                                        <span className={`text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>Capture Evidence →</span>
-                                    </div>
-                                ))}
-                            </div>
-                            </>
+                                <VehicleTable vehicles={filteredVehicles} onOpen={setSelectedVehicle} showFinance={false} />
                             )}
                             </>
                         )}

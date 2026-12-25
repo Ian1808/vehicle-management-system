@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import sharp from 'sharp'
 import { getSessionUser, unauthorizedResponse } from '@/lib/apiAuth'
-import { VEHICLE_FILES_BUCKET, canViewFile, pathMatchesVehicle, storedFilePath } from '@/lib/fileAccess'
+import { VEHICLE_FILES_BUCKET, canViewFile, pathMatchesVehicle, photoWidth, storedFilePath } from '@/lib/fileAccess'
 
 // Opens a vehicle photo or document from the private storage bucket.
 // Checks the caller, then redirects to a signed link. The rules are in
 // src/lib/fileAccess.ts. The file is a query parameter, not part of the address,
 // because proxy.ts skips addresses that end in .jpg or .png.
+//
+// With ?w= the photo comes back as a small copy instead, so a page full of
+// photos does not download every original.
 
 const LINK_SECONDS = 300
+const SMALL_COPY_SECONDS = 3600
 
 const notFound = () => NextResponse.json({ message: 'File not found.' }, { status: 404 })
 
@@ -63,6 +68,30 @@ export async function GET(req: NextRequest) {
         })
     )
     if (!allowed) return notFound()
+
+    const width = photoWidth(req.nextUrl.searchParams.get('w'))
+    if (width && records.every((m) => m.media_type.startsWith('photo_'))) {
+        try {
+            const original = await admin.storage.from(VEHICLE_FILES_BUCKET).download(path)
+            if (original.error) throw original.error
+            const small = await sharp(await original.data.arrayBuffer())
+                .rotate()
+                .resize({ width, withoutEnlargement: true })
+                .webp({ quality: 75 })
+                .toBuffer()
+            return new NextResponse(new Uint8Array(small), {
+                headers: {
+                    'Content-Type': 'image/webp',
+                    // Vary: a different sign-in on the same browser must not reuse this copy.
+                    'Cache-Control': `private, max-age=${SMALL_COPY_SECONDS}`,
+                    Vary: 'Cookie',
+                },
+            })
+        } catch (err) {
+            // The original still works, so fall through to it.
+            console.error('[files] could not resize', { message: err instanceof Error ? err.message : 'unknown' })
+        }
+    }
 
     const { data, error } = signed
     if (error || !data?.signedUrl) {

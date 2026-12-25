@@ -20,17 +20,17 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
  * - Persisted to localStorage so the choice survives navigation and reloads.
  * - Shared via React context so every page/component sees the same mode.
  * - Backed by useSyncExternalStore: no hydration mismatch, no setState-in-effect.
- * - Defaults to dark (matching the app's previous behavior).
+ * - Defaults to light; a mode the user has chosen before is kept.
  */
 function readStoredTheme(): Theme {
-    if (typeof window === 'undefined') return 'dark'
+    if (typeof window === 'undefined') return 'light'
     try {
         const stored = window.localStorage.getItem(STORAGE_KEY)
         if (stored === 'light' || stored === 'dark') return stored
     } catch {
         /* localStorage unavailable — keep default */
     }
-    return 'dark'
+    return 'light'
 }
 
 const listeners = new Set<() => void>()
@@ -53,7 +53,7 @@ function getSnapshot(): Theme {
 }
 
 function getServerSnapshot(): Theme {
-    return 'dark'
+    return 'light'
 }
 
 function setTheme(next: Theme) {
@@ -88,7 +88,7 @@ export function useTheme(): ThemeContextValue {
     const ctx = useContext(ThemeContext)
     if (!ctx) {
         // Fallback (should not happen when wrapped in ThemeProvider).
-        return { theme: 'dark', isDark: true, setTheme: () => {}, toggleTheme: () => {} }
+        return { theme: 'light', isDark: false, setTheme: () => {}, toggleTheme: () => {} }
     }
     return ctx
 }

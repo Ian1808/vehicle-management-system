@@ -7,10 +7,12 @@ import Toast from '@/components/ui/Toast'
 import Card from '@/components/ui/Card'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
-import StatusBadge from '@/components/ui/StatusBadge'
+import VehicleTable from '@/components/ui/VehicleTable'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
-import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
+import CountBars from '@/components/ui/CountBars'
+import { stageColor } from '@/lib/stageColors'
+import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
 import CompanyNameModal from '@/components/ui/CompanyNameModal'
 import { errorMessage } from '@/lib/errors'
 import { MANAGER_ASSIGNABLE_ROLES } from '@/lib/roles'
@@ -19,6 +21,7 @@ import { fetchVehicleStatus } from '@/services/vehicleService'
 import VehicleEditModal, { type VehicleEditPayload } from '@/components/admin/VehicleEditModal'
 import FrontDeskModule from '@/modules/FrontDeskModule'
 import ManagerStaffModule from '@/modules/ManagerStaffModule'
+import Icon from '@/components/ui/Icon'
 
 type ToastState = { message: string; type: 'success' | 'error' } | null
 
@@ -43,16 +46,14 @@ type CompanyStaff = {
     specialty?: string | null
 }
 
-const STATUS_FLOW_LABELS: Record<string, string> = {
-    intake: 'Intake',
-    pending_before_photos: 'Pending Before Photos',
-    in_repair: 'In Repair',
-    pending_after_photos: 'Pending After Photos',
-    completed: 'Completed',
-    road_ready: 'Road Ready',
+export type ManagerView = 'dashboard' | 'vehicles' | 'staff'
+
+type ManagerDashboardModuleProps = {
+    view: ManagerView
+    onNavigate: (tab: string) => void
 }
 
-export default function ManagerDashboardModule({ embedded = false }: { embedded?: boolean }) {
+export default function ManagerDashboardModule({ view, onNavigate }: ManagerDashboardModuleProps) {
     const { isDark } = useTheme()
     const [loading, setLoading] = useState(true)
     const [toast, setToast] = useState<ToastState>(null)
@@ -69,8 +70,6 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
     const [editingVehicle, setEditingVehicle] = useState<CompanyVehicle | null>(null)
     // Opening a fleet vehicle renders its full detail directly in place (no redirect to Front Desk)
     const [detailVehicleId, setDetailVehicleId] = useState<string | null>(null)
-    // Staff management renders inside the dashboard too (no jump to Company Settings)
-    const [staffOpen, setStaffOpen] = useState(false)
 
     const supabase = useMemo(() => createClient(), [])
 
@@ -238,29 +237,19 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
     const repair = vehicles.reduce((a, v) => a + Number(v.repair_cost || 0), 0)
     const profit = market - (intake + repair)
 
-    const fleetStats = {
-        total: vehicles.length,
-        in_repair: vehicles.filter(v => v.status === 'in_repair').length,
-        pending_photos: vehicles.filter(v => v.status === 'pending_before_photos' || v.status === 'pending_after_photos').length,
-        completed: vehicles.filter(v => v.status === 'completed').length,
-    }
-
     const staffStats = {
-        total: staff.length,
         front_desk: staff.filter(u => u.role === 'front_desk').length,
         inhouse: staff.filter(u => u.role === 'technician' && u.technician_type !== 'third_party').length,
         third_party: staff.filter(u => u.role === 'technician' && u.technician_type === 'third_party').length,
     }
 
-    const maxStaffCount = Math.max(1, staffStats.front_desk, staffStats.inhouse, staffStats.third_party)
-
     const companySelector = role === 'admin' ? (
         <div className="flex items-center gap-2">
-            <span className={`text-[11px] font-extrabold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>👁️ Viewing:</span>
+            <span className={`text-xs font-semibold ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}><Icon name="eye" /> Viewing:</span>
             <select
                 value={viewCompanyId || ''}
                 onChange={(e) => handleCompanyChange(e.target.value)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-700'}`}
+                className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-white border-zinc-200 text-zinc-700'}`}
             >
                 {companies.length === 0 && <option value="">No companies</option>}
                 {companies.map((c) => (
@@ -270,27 +259,27 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
         </div>
     ) : undefined
 
+    if (view === 'staff') return <ManagerStaffModule />
+
     return (
-        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}transition-colors duration-200 ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <div className={`min-h-screen transition-colors duration-200 bg-background text-foreground`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-                {!detailVehicleId && !staffOpen && (
+                {!detailVehicleId && (
                     <SectionHeading
                         isDark={isDark}
-                        title={role === 'admin' ? `Manager Dashboard — ${companyName || 'Select a company'}` : `Company Overview — ${companyName || 'My Company'}`}
-                        subtitle={role === 'admin'
-                            ? 'Admin preview: inspect any company\'s fleet, staff, and financials. All data below is scoped to the selected company.'
-                            : "Your company's fleet, staff, and financials at a glance. Everything is managed right here — intake, repairs, and vehicles."}
+                        title={view === 'vehicles' ? 'Vehicles' : 'Dashboard'}
+                        subtitle={companyName || (role === 'admin' ? 'Select a company' : 'My company')}
                         right={
                             <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                                 {companySelector}
                                 {role === 'admin' && viewCompanyId && (
                                     <button
                                         onClick={() => setEditCompanyOpen(true)}
-                                        className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg transition-all cursor-pointer whitespace-nowrap"
+                                        className="bg-brand-600 hover:bg-brand-500 text-white px-4 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                                     >
-                                        ✏️ Edit Company
+                                        <Icon name="edit" /> Edit Company
                                     </button>
                                 )}
                             </div>
@@ -312,83 +301,66 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
                         initialVehicleId={detailVehicleId}
                         onExit={() => setDetailVehicleId(null)}
                     />
-                ) : staffOpen ? (
-                    <>
-                        <div className="mb-4">
-                            <button onClick={() => setStaffOpen(false)} className={`text-xs font-bold px-3.5 py-2 rounded-xl border cursor-pointer ${isDark ? 'border-slate-800 bg-slate-950 text-blue-400' : 'border-slate-200 bg-white text-blue-600'}`}>
-                                ← Back to Dashboard
-                            </button>
-                        </div>
-                        <ManagerStaffModule embedded />
-                    </>
-                ) : (
-                    <>
-                        {/* Financial summary — compact cards so more fits on a page */}
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
-                            {[
-                                { label: 'Total Intake Cost', value: intake, color: 'text-rose-400' },
-                                { label: 'Repair Outlay', value: repair, color: 'text-amber-400' },
-                                { label: 'Market Value', value: market, color: 'text-blue-400' },
-                                { label: 'Projected Net Profit', value: profit, color: 'text-emerald-400' },
-                            ].map((s) => (
-                                <Card key={s.label} isDark={isDark} className="p-3 shadow-md">
-                                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5 leading-tight">{s.label}</p>
-                                    <p className={`text-base font-black ${s.color}`}>RM {s.value.toLocaleString()}</p>
-                                </Card>
-                            ))}
-                        </div>
-
-                        {/* Operational + staff KPI strip — compact */}
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
-                            {[
-                                { label: 'Total Vehicles', value: fleetStats.total, icon: '🚗' },
-                                { label: 'In Repair', value: fleetStats.in_repair, icon: '🔧' },
-                                { label: 'Pending Photos', value: fleetStats.pending_photos, icon: '📷' },
-                                { label: 'Completed', value: fleetStats.completed, icon: '✅' },
-                            ].map((s) => (
-                                <Card key={s.label} isDark={isDark} className="p-3 shadow-md">
-                                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5 leading-tight">{s.label}</p>
-                                    <p className={`text-base font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{s.icon} {s.value}</p>
-                                </Card>
-                            ))}
-                        </div>
-
-                        {/* Staff overview — compact, with Manage Staff inline */}
-                        <Card isDark={isDark} className="p-4 shadow-md mb-6">
-                            <h3 className={`text-xs font-black tracking-tight mb-3 ${isDark ? 'text-white' : 'text-slate-900'}`}>👥 Your Staff</h3>
-                            <div className="space-y-2">
+                ) : view === 'dashboard' ? (
+                    <div className="space-y-5">
+                        <section className="rounded-2xl bg-brand-600 px-5 pt-5 pb-2 text-white sm:px-7 sm:pt-7 sm:pb-3 dark:bg-brand-800">
+                            <h3 className="text-sm text-brand-100">Projected net profit</h3>
+                            <p className={`mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl`}>
+                                RM {profit.toLocaleString()}
+                            </p>
+                            <dl className="mt-5 grid border-t border-white/25 sm:grid-cols-3 sm:gap-8">
                                 {[
-                                    { label: 'Front Desk', value: staffStats.front_desk, color: 'bg-emerald-500' },
-                                    { label: 'In-House Technicians', value: staffStats.inhouse, color: 'bg-amber-500' },
-                                    { label: 'Third-Party Technicians', value: staffStats.third_party, color: 'bg-rose-500' },
-                                ].map((r) => (
-                                    <div key={r.label}>
-                                        <div className="flex justify-between items-baseline mb-0.5">
-                                            <span className={`text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{r.label}</span>
-                                            <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{r.value}</span>
-                                        </div>
-                                        <div className={`h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
-                                            <div className={`h-full rounded-full ${r.color}`} style={{ width: `${(r.value / maxStaffCount) * 100}%` }} />
-                                        </div>
+                                    { label: 'Market value', value: market },
+                                    { label: 'Intake cost', value: intake },
+                                    { label: 'Repair cost', value: repair },
+                                ].map((s) => (
+                                    <div key={s.label} className="flex items-baseline justify-between gap-4 border-b border-white/25 py-3 last:border-0 sm:block sm:border-0 sm:py-4">
+                                        <dt className="text-sm text-brand-100">{s.label}</dt>
+                                        <dd className="text-xl font-semibold tabular-nums">RM {s.value.toLocaleString()}</dd>
                                     </div>
                                 ))}
-                                <p className={`pt-2 text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                    {staffStats.total} staff member{staffStats.total === 1 ? '' : 's'} under this company.
-                                </p>
-                                <button onClick={() => setStaffOpen(true)} className={`w-full px-4 py-2.5 rounded-2xl text-[11px] font-bold border transition-all cursor-pointer text-left ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'}`}>
-                                    👥 Manage Staff<br /><span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Add / edit / suspend accounts</span>
+                            </dl>
+                        </section>
+
+                        <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
+                            <div className="mb-5 flex items-baseline justify-between gap-4">
+                                <h3 className="text-lg font-semibold">{vehicles.length} vehicle{vehicles.length === 1 ? '' : 's'} by stage</h3>
+                                <button onClick={() => onNavigate('vehicles')} className="cursor-pointer text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-300">
+                                    See all vehicles
                                 </button>
                             </div>
-                        </Card>
+                            <CountBars
+                                rows={STATUS_ORDER.map((key) => ({
+                                    label: STATUS_LABELS[key],
+                                    value: vehicles.filter(v => v.status === key).length,
+                                    color: stageColor(key).solid,
+                                }))}
+                            />
+                        </section>
 
-                        {/* Active company vehicles */}
-                        <h3 className={`text-sm font-black tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>🚗 Company Fleet ({fleetStats.total})</h3>
+                        <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
+                            <div className="mb-5 flex items-baseline justify-between gap-4">
+                                <h3 className="text-lg font-semibold">{staff.length} staff</h3>
+                                <button onClick={() => onNavigate('staff')} className="cursor-pointer text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-300">
+                                    Manage staff
+                                </button>
+                            </div>
+                            <CountBars
+                                rows={[
+                                    { label: 'Front desk', value: staffStats.front_desk },
+                                    { label: 'In-house technicians', value: staffStats.inhouse },
+                                    { label: 'Third-party technicians', value: staffStats.third_party },
+                                ]}
+                            />
+                        </section>
+                    </div>
+                ) : (
+                    <>
                         {vehicles.length === 0 ? (
-                            <EmptyState isDark={isDark} message="No active vehicles under this company yet. Register one from Front Desk Work." />
+                            <EmptyState isDark={isDark} message="No active vehicles under this company yet. Front desk staff can add one." />
                         ) : (
                             <>
                             <VehicleToolbar
-                                isDark={isDark}
                                 vehicles={vehicles}
                                 query={vehicleQuery}
                                 onQueryChange={setVehicleQuery}
@@ -396,44 +368,25 @@ export default function ManagerDashboardModule({ embedded = false }: { embedded?
                                 onFiltersChange={setVehicleFilters}
                                 shown={filteredVehicles.length}
                                 total={vehicles.length}
-                                accent="purple"
                             />
                             {filteredVehicles.length === 0 ? (
                                 <EmptyState isDark={isDark} message="No vehicles match your search and filters." />
                             ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                                {filteredVehicles.map((v) => (
-                                    <Card key={v.id} isDark={isDark} className="p-6 shadow-xl">
-                                        <div className="flex justify-between items-start gap-2 mb-3">
-                                            <h4 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-blue-950'}`}>{v.plate_number}</h4>
-                                            <StatusBadge status={v.status} />
-                                        </div>
-                                        <p className={`text-xs font-semibold mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{v.make_model_year || '—'}</p>
-                                        <div className={`text-[11px] font-semibold space-y-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                            <p>Stage: {STATUS_FLOW_LABELS[v.status] || v.status}</p>
-                                            <p>Intake: RM {Number(v.intake_cost || 0).toLocaleString()} · Market: RM {Number(v.market_value || 0).toLocaleString()}</p>
-                                        </div>
-                                        <div className="mt-4 flex gap-2">
-                                            <button
-                                                onClick={() => setDetailVehicleId(v.id)}
-                                                className="flex-1 bg-purple-600 hover:bg-purple-500 text-white px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                                            >
-                                                Open Vehicle →
-                                            </button>
-                                            {!isReleased(v.status) && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setEditingVehicle(v)}
-                                                    className={`px-3 py-2.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-amber-700 border-slate-200'}`}
-                                                    title="Edit vehicle details & costs"
-                                                >
-                                                    ✏️
-                                                </button>
-                                            )}
-                                        </div>
-                                    </Card>
-                                ))}
-                            </div>
+                                <VehicleTable
+                                    vehicles={filteredVehicles}
+                                    onOpen={(v) => setDetailVehicleId(v.id)}
+                                    actions={(v) => !isReleased(v.status) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setEditingVehicle(v)}
+                                            aria-label={`Edit ${v.plate_number}`}
+                                            title="Edit vehicle details and costs"
+                                            className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white"
+                                        >
+                                            <Icon name="edit" className="h-[18px] w-[18px]" />
+                                        </button>
+                                    )}
+                                />
                             )}
                             </>
                         )}

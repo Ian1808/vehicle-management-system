@@ -11,6 +11,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import ResponsiveTable from '@/components/ui/ResponsiveTable'
 import StaffUserModal, { type StaffUserPayload } from '@/components/admin/StaffUserModal'
 import StaffEditModal, { type StaffEditPayload } from '@/components/admin/StaffEditModal'
+import Icon from '@/components/ui/Icon'
 
 type Toast = { message: string; type: 'success' | 'error' } | null
 type Confirm = {
@@ -220,10 +221,9 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
         return { ok: true }
     }
 
-    const innerCard = isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'
 
     return (
-        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-16 '}relative selection:bg-purple-500 selection:text-white ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-16 '}relative selection:bg-brand-500 selection:text-white bg-background text-foreground`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             {confirmModal && (
@@ -267,8 +267,17 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
                 <SectionHeading
                     isDark={isDark}
-                    title={`Company Staff — ${companyName || 'My Company'}`}
-                    subtitle="Manage the front desk and technician accounts under your company."
+                    title="Staff"
+                    subtitle={`${companyName || 'My Company'}${companyId && !loading ? `, ${staff.length} ${staff.length === 1 ? 'account' : 'accounts'}` : ''}`}
+                    right={companyId ? (
+                        <button
+                            type="button"
+                            onClick={() => setShowUserModal(true)}
+                            className="min-h-11 cursor-pointer rounded-[10px] bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-500"
+                        >
+                            + Add staff
+                        </button>
+                    ) : undefined}
                 />
 
                 {!companyId ? (
@@ -277,19 +286,6 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
                     </Card>
                 ) : (
                     <>
-                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <div className={`border rounded-xl px-3 py-2 ${innerCard}`}>
-                                <p className={`text-[10px] font-extrabold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Staff under your company</p>
-                                <p className="text-xl font-black text-purple-400">{staff.length}</p>
-                            </div>
-                            <button
-                                onClick={() => setShowUserModal(true)}
-                                className="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-md transition-all cursor-pointer"
-                            >
-                                + Add Staff Member
-                            </button>
-                        </div>
-
                         {loading ? (
                             <EmptyState isDark={isDark} message="Loading staff list..." />
                         ) : staff.length === 0 ? (
@@ -299,7 +295,7 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
                                 <div className="hidden md:block">
                                     <ResponsiveTable isDark={isDark} minWidth="min-w-[760px]">
                                         <thead>
-                                            <tr className={`border-b text-xs font-extrabold uppercase tracking-wider ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
+                                            <tr className={`border-b text-[13px] font-semibold ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-300' : 'bg-zinc-100 border-zinc-200 text-zinc-700'}`}>
                                                 <th className="p-4">Full Name & Username</th>
                                                 <th className="p-4">Status</th>
                                                 <th className="p-4">Role</th>
@@ -307,57 +303,57 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
                                                 <th className="p-4 text-right">Actions</th>
                                             </tr>
                                         </thead>
-                                        <tbody className={`divide-y text-xs font-medium ${isDark ? 'divide-slate-800 text-slate-300' : 'divide-slate-200 text-slate-700'}`}>
+                                        <tbody className={`divide-y text-[13px] font-medium ${isDark ? 'divide-zinc-800 text-zinc-300' : 'divide-zinc-200 text-zinc-700'}`}>
                                             {staff.map((u) => (
-                                                <tr key={u.id} className={`transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
+                                                <tr key={u.id} className={`transition-colors ${isDark ? 'hover:bg-zinc-900/50' : 'hover:bg-zinc-50'}`}>
                                                     <td className="p-4">
-                                                        <p className={`font-black text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>{u.full_name || 'N/A'}</p>
-                                                        <p className="text-slate-400 text-[11px] font-mono mt-0.5">@{u.username} {u.email ? `• ${u.email}` : ''}</p>
+                                                        <p className={`font-semibold text-sm ${isDark ? 'text-white' : 'text-zinc-900'}`}>{u.full_name || 'N/A'}</p>
+                                                        <p className="text-zinc-500 dark:text-zinc-400 text-xs font-mono mt-0.5">@{u.username} {u.email ? `• ${u.email}` : ''}</p>
                                                     </td>
                                                     <td className="p-4">
-                                                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${u.is_suspended
-                                                            ? 'bg-rose-950 text-rose-300 border-rose-800'
-                                                            : 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                                        <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${u.is_suspended
+                                                            ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800'
+                                                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
                                                             }`}>
                                                             {u.is_suspended ? 'Suspended' : 'Active'}
                                                         </span>
                                                     </td>
                                                     <td className="p-4">
-                                                        <p className={`font-black text-xs capitalize ${isDark ? 'text-white' : 'text-slate-900'}`}>{u.role === 'front_desk' ? 'Front Desk' : 'Technician'}</p>
+                                                        <p className={`font-semibold text-[13px] capitalize ${isDark ? 'text-white' : 'text-zinc-900'}`}>{u.role === 'front_desk' ? 'Front Desk' : 'Technician'}</p>
                                                         {u.role === 'technician' && (
-                                                            <p className={`text-[10px] font-bold mt-0.5 ${isDark ? 'text-purple-300' : 'text-purple-600'}`}>
+                                                            <p className={`text-xs font-semibold mt-0.5 ${isDark ? 'text-brand-300' : 'text-brand-600'}`}>
                                                                 {u.technician_type === 'third_party' ? `3rd-Party • ${u.specialty || 'No specialty'}` : 'In-House'}
                                                             </p>
                                                         )}
                                                     </td>
-                                                    <td className="p-4 text-slate-400 text-[11px]">
+                                                    <td className="p-4 text-zinc-500 dark:text-zinc-400 text-xs">
                                                         {u.last_login ? new Date(u.last_login).toLocaleString() : 'Never logged in'}
                                                     </td>
                                                     <td className="p-4 text-right">
                                                         <div className="flex flex-wrap gap-2 justify-end">
                                                             <button
                                                                 onClick={() => setEditingUser(u)}
-                                                                className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-300 border-purple-800' : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'}`}
+                                                                className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border-brand-200'}`}
                                                                 title="Edit all user details"
                                                             >
-                                                                ✏️ Edit
+                                                                <Icon name="edit" /> Edit
                                                             </button>
                                                             <button
                                                                 onClick={() => handleToggleSuspendUser(u.id, Boolean(u.is_suspended), u.full_name)}
-                                                                className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${u.is_suspended
+                                                                className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${u.is_suspended
                                                                     ? isDark ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border-emerald-800' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                                                                     : isDark ? 'bg-amber-950 hover:bg-amber-900 text-amber-300 border-amber-800' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
                                                                     }`}
                                                                 title={u.is_suspended ? 'Reactivate Account' : 'Suspend Account'}
                                                             >
-                                                                {u.is_suspended ? '🟢 Activate' : '🟡 Suspend'}
+                                                                {u.is_suspended ? 'Activate' : 'Suspend'}
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDeleteUser(u.id, u.full_name)}
-                                                                className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                                className={`px-3 py-2 rounded-lg text-[13px] font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                                 title="Remove Account"
                                                             >
-                                                                🗑️
+                                                                <Icon name="trash" />
                                                             </button>
                                                         </div>
                                                     </td>
@@ -369,20 +365,20 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
 
                                 <div className="md:hidden space-y-2">
                                     {staff.map((u) => (
-                                        <div key={u.id} className={`border rounded-xl p-3 flex flex-col gap-1.5 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                                        <div key={u.id} className={`border rounded-lg p-3 flex flex-col gap-1.5 ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
-                                                    <p className={`font-black text-xs truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{u.full_name || 'N/A'}</p>
-                                                    <p className={`text-[10px] font-mono truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>@{u.username} {u.email ? `• ${u.email}` : ''}</p>
+                                                    <p className={`font-semibold text-[13px] truncate ${isDark ? 'text-white' : 'text-zinc-900'}`}>{u.full_name || 'N/A'}</p>
+                                                    <p className={`text-xs font-mono truncate ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>@{u.username} {u.email ? `• ${u.email}` : ''}</p>
                                                 </div>
-                                                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border ${u.is_suspended
+                                                <span className={`shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold border ${u.is_suspended
                                                     ? isDark ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-rose-50 text-rose-700 border-rose-200'
                                                     : isDark ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                                     }`}>
                                                     {u.is_suspended ? 'Suspended' : 'Active'}
                                                 </span>
                                             </div>
-                                            <p className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                            <p className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                                                 {u.role === 'front_desk' ? 'Front Desk' : 'Technician'}
                                                 {u.role === 'technician' && (u.technician_type === 'third_party'
                                                     ? ` • 3rd-Party${u.specialty ? ` • ${u.specialty}` : ''}`
@@ -392,27 +388,27 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
                                             <div className="flex gap-1.5">
                                                 <button
                                                     onClick={() => setEditingUser(u)}
-                                                    className={`flex-1 px-2 py-1.5 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors ${isDark ? 'bg-purple-950 hover:bg-purple-900 text-purple-300 border-purple-800' : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'}`}
+                                                    className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-brand-950 hover:bg-brand-900 text-brand-300 border-brand-800' : 'bg-brand-50 hover:bg-brand-100 text-brand-700 border-brand-200'}`}
                                                     title="Edit all user details"
                                                 >
-                                                    ✏️ Edit
+                                                    <Icon name="edit" /> Edit
                                                 </button>
                                                 <button
                                                     onClick={() => handleToggleSuspendUser(u.id, Boolean(u.is_suspended), u.full_name)}
-                                                    className={`flex-1 px-2 py-1.5 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors ${u.is_suspended
+                                                    className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${u.is_suspended
                                                         ? isDark ? 'bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border-emerald-800' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                                                         : isDark ? 'bg-amber-950 hover:bg-amber-900 text-amber-300 border-amber-800' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
                                                         }`}
                                                     title={u.is_suspended ? 'Reactivate Account' : 'Suspend Account'}
                                                 >
-                                                    {u.is_suspended ? '🟢 Activate' : '🟡 Suspend'}
+                                                    {u.is_suspended ? 'Activate' : 'Suspend'}
                                                 </button>
                                                 <button
                                                     onClick={() => handleDeleteUser(u.id, u.full_name)}
-                                                    className={`flex-1 px-2 py-1.5 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
+                                                    className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}
                                                     title="Remove Account"
                                                 >
-                                                    🗑️
+                                                    <Icon name="trash" />
                                                 </button>
                                             </div>
                                         </div>

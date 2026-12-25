@@ -4,6 +4,9 @@ import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useTheme } from '@/lib/theme'
 import Link from 'next/link'
+import Icon from '@/components/ui/Icon'
+import { stageColor } from '@/lib/stageColors'
+import { STATUS_ORDER } from '@/lib/vehicleFilters'
 import { PUBLIC_SIGNUP_ENABLED } from '@/lib/features'
 
 type Toast = {
@@ -88,23 +91,23 @@ export default function LoginPage() {
         window.location.href = '/'
     }
 
-    const bgClass = isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-    const cardClass = isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900 shadow-xl'
-    const inputClass = isDark ? 'bg-slate-950 border-slate-800 text-white placeholder-slate-500' : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400'
-    const labelClass = isDark ? 'text-slate-400' : 'text-slate-600'
+    const bgClass = isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-background text-zinc-900'
+    const cardClass = isDark ? 'text-zinc-100' : 'text-zinc-900'
+    const inputClass = isDark ? 'bg-zinc-900 border-zinc-600 text-white placeholder-zinc-400' : 'bg-white border-zinc-400 text-zinc-900 placeholder-zinc-500'
+    const labelClass = isDark ? 'text-zinc-400' : 'text-zinc-600'
 
     return (
-        <main className={`min-h-screen flex items-center justify-center p-4 relative transition-colors duration-200 ${bgClass}`}>
+        <main className={`relative flex min-h-screen flex-col lg:flex-row ${bgClass}`}>
             <button
                 onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                className={`absolute top-6 right-6 p-2.5 rounded-xl text-xs font-bold border shadow-md cursor-pointer ${isDark ? 'border-slate-700 bg-slate-800 text-amber-300' : 'border-slate-200 bg-white text-amber-600'}`}
+                className={`absolute right-4 top-4 min-h-11 cursor-pointer rounded-lg border px-3.5 text-[13px] font-semibold sm:right-6 sm:top-6 ${isDark ? 'border-white/25 text-white lg:border-zinc-700' : 'border-white/25 text-white lg:border-zinc-300 lg:text-zinc-700'}`}
             >
-                {isDark ? '☀️ Day Mode' : '🌙 Night Mode'}
+                {isDark ? 'Day Mode' : 'Night Mode'}
             </button>
 
             {toast && (
-                <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 animate-bounce">
-                    <div className={`px-5 py-3 rounded-xl shadow-2xl text-sm font-semibold flex items-center gap-3 border ${toast.type === 'success'
+                <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50">
+                    <div className={`px-5 py-3 rounded-lg text-sm font-medium flex items-center gap-3 border ${toast.type === 'success'
                             ? isDark
                                 ? 'bg-emerald-900 text-emerald-100 border-emerald-700'
                                 : 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -112,60 +115,77 @@ export default function LoginPage() {
                                 ? 'bg-rose-900 text-rose-100 border-rose-700'
                                 : 'bg-rose-100 text-rose-800 border-rose-300'
                         }`}>
-                        <span>{toast.type === 'success' ? '✨' : '⚠️'}</span>
+                        <Icon name={toast.type === 'success' ? 'check' : 'alert'} />
                         <span>{toast.message}</span>
                     </div>
                 </div>
             )}
 
-            <div className={`border rounded-3xl p-8 max-w-md w-full ${cardClass}`}>
-                <div className="text-center mb-8">
-                    <h1 className="text-2xl font-black tracking-tight text-blue-500">Vehicle Management System</h1>
-                    <p className={`text-xs mt-1 uppercase tracking-wider font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Staff Access Portal</p>
+            <div className="flex flex-col justify-between gap-10 bg-brand-950 px-6 pb-8 pt-5 text-white lg:w-[46%] lg:p-12">
+                <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-brand-600">
+                    <Icon name="car" className="h-7 w-7" />
+                </span>
+                <div>
+                    <h1 className="max-w-md text-3xl font-semibold leading-tight tracking-tight lg:text-5xl">Vehicle Management System</h1>
+                    <div aria-hidden="true" className="mt-6 flex max-w-md gap-1.5 lg:mt-10">
+                        {STATUS_ORDER.map((status) => (
+                            <span key={status} className={`h-2 flex-1 rounded-full ${stageColor(status).solid}`} />
+                        ))}
+                    </div>
                 </div>
+            </div>
+
+            <div className="flex flex-1 items-start justify-center px-6 py-8 lg:items-center">
+            <div className={`max-w-sm w-full ${cardClass}`}>
+                <h2 className="mb-6 text-xl font-semibold">Sign in with your staff account</h2>
 
                 <form onSubmit={handleLogin} className="space-y-4">
                     <div>
-                        <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Email or Username</label>
+                        <label className={`block text-sm font-medium mb-1.5 ${labelClass}`} htmlFor="login-identifier">Email or username</label>
                         <input
+                            id="login-identifier"
+                            autoComplete="username"
                             type="text"
                             required
                             placeholder="staff@workshop.com or username"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className={`w-full border rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium ${inputClass}`}
+                            className={`w-full border rounded-lg h-12 px-3.5 text-base ${inputClass}`}
                         />
                     </div>
 
                     <div>
-                        <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${labelClass}`}>Password</label>
+                        <label className={`block text-sm font-medium mb-1.5 ${labelClass}`} htmlFor="login-password">Password</label>
                         <input
+                            id="login-password"
+                            autoComplete="current-password"
                             type="password"
                             required
                             placeholder="••••••••"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            className={`w-full border rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium ${inputClass}`}
+                            className={`w-full border rounded-lg h-12 px-3.5 text-base ${inputClass}`}
                         />
                     </div>
 
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3.5 px-4 rounded-xl text-sm shadow-md transition-all mt-2 disabled:opacity-50 cursor-pointer"
+                        className="w-full bg-brand-600 hover:bg-brand-500 text-white font-semibold h-12 px-4 rounded-lg text-base transition-colors mt-2 disabled:opacity-50 cursor-pointer"
                     >
-                        {loading ? 'Authenticating...' : 'Sign In'}
+                        {loading ? 'Signing in…' : 'Sign in'}
                     </button>
                 </form>
 
                 {PUBLIC_SIGNUP_ENABLED && (
-                    <div className={`mt-6 text-center text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <div className={`mt-6 text-center text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                         Need a staff account?{' '}
-                        <Link href="/signup" className="text-blue-500 hover:underline font-bold">
+                        <Link href="/signup" className="text-brand-600 dark:text-brand-300 hover:underline font-semibold">
                             Register here
                         </Link>
                     </div>
                 )}
+            </div>
             </div>
         </main>
     )
