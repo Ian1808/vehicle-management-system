@@ -26,10 +26,16 @@ type ActivityLogProps = {
     isDark: boolean
     users: { id: string; full_name: string; username: string }[]
     companies: { id: string; name: string }[]
+    subtitle?: string
 }
 
 /** Who changed what, and when. The database writes the entries; nothing here can edit them. */
-export default function ActivityLog({ isDark, users, companies }: ActivityLogProps) {
+export default function ActivityLog({
+    isDark,
+    users,
+    companies,
+    subtitle = 'Every change to vehicles, files, jobs, staff and settings. Entries cannot be edited or deleted.',
+}: ActivityLogProps) {
     const supabase = useMemo(() => createClient(), [])
     const [filters, setFilters] = useState(NO_FILTERS)
     const latestFilters = useRef(filters)
@@ -111,7 +117,7 @@ export default function ActivityLog({ isDark, users, companies }: ActivityLogPro
             <SectionHeading
                 isDark={isDark}
                 title="Activity"
-                subtitle="Every change to vehicles, files, jobs, staff and settings. Entries cannot be edited or deleted."
+                subtitle={subtitle}
             />
 
             <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1.5fr_1.5fr_1fr_1fr]">
