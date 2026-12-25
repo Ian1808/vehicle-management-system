@@ -12,11 +12,11 @@ import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import CountBars from '@/components/ui/CountBars'
 import { stageColor } from '@/lib/stageColors'
-import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
+import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, ALL_STATUSES, STATUS_LABELS, type VehicleFilters } from '@/lib/vehicleFilters'
 import CompanyNameModal from '@/components/ui/CompanyNameModal'
 import { errorMessage } from '@/lib/errors'
 import { MANAGER_ASSIGNABLE_ROLES } from '@/lib/roles'
-import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
+import { isReleased, vehicleSaveError, viewOnlyMessage } from '@/lib/vehicleRules'
 import { fetchVehicleStatus } from '@/services/vehicleService'
 import VehicleEditModal, { type VehicleEditPayload } from '@/components/admin/VehicleEditModal'
 import FrontDeskModule from '@/modules/FrontDeskModule'
@@ -84,8 +84,9 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
     async function handleSaveVehicleEdit(payload: VehicleEditPayload): Promise<boolean> {
         if (!editingVehicle) return false
         try {
-            if (isReleased(await fetchVehicleStatus(editingVehicle.id))) {
-                showToast('This vehicle is Road Ready and can only be viewed.', 'error')
+            const currentStatus = await fetchVehicleStatus(editingVehicle.id)
+            if (isReleased(currentStatus)) {
+                showToast(viewOnlyMessage(currentStatus), 'error')
                 return false
             }
             const { error } = await supabase
@@ -330,7 +331,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
                                 </button>
                             </div>
                             <CountBars
-                                rows={STATUS_ORDER.map((key) => ({
+                                rows={ALL_STATUSES.map((key) => ({
                                     label: STATUS_LABELS[key],
                                     value: vehicles.filter(v => v.status === key).length,
                                     color: stageColor(key).solid,

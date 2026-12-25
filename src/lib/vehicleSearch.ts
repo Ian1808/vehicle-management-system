@@ -17,6 +17,7 @@ const STATUS_WORDS: Record<string, string> = {
     pending_after_photos: 'after repair pending after photos',
     completed: 'completed',
     road_ready: 'road ready released collected',
+    scrapped: 'scrapped scrap total loss',
 }
 
 // Lowercase and drop everything that is not a letter or digit, so "BKE 8213"

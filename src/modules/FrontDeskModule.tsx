@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { addWatermarkToFile } from '@/utils/watermark'
 import { errorMessage } from '@/lib/errors'
-import { fetchActiveVehicles, fetchVehicleMedia, insertVehicle, updateVehicleStatus, deleteDocumentRecord } from '@/services/vehicleService'
+import { fetchActiveVehicles, fetchVehicleMedia, fetchVehicleStatus, insertVehicle, updateVehicleStatus, deleteDocumentRecord } from '@/services/vehicleService'
 import { useTheme } from '@/lib/theme'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { uniqueFileSuffix } from '@/lib/uploadUtils'
@@ -24,14 +24,14 @@ import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
-import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError } from '@/lib/vehicleRules'
+import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError, viewOnlyMessage } from '@/lib/vehicleRules'
 import { fetchAssignmentsForVehicle } from '@/services/assignmentService'
-import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
+import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, ALL_STATUSES, SCRAPPED, STATUS_LABELS, type VehicleFilters } from '@/lib/vehicleFilters'
 import Icon from '@/components/ui/Icon'
 import BerDetailsPanel from '@/components/forms/BerDetailsPanel'
 import { fetchBerDetails } from '@/services/berDetailsService'
-import { canEditInspection, inspectionWarning } from '@/lib/berDetails'
-import { countIntakeDocuments, documentLabel, INSPECTION_CERTIFICATE, INTAKE_DOCUMENTS } from '@/lib/documentCategories'
+import { canEditClaim, canEditInspection, canEditScrapPapers, inspectionWarning } from '@/lib/berDetails'
+import { countIntakeDocuments, documentLabel, INSPECTION_CERTIFICATE, INTAKE_DOCUMENTS, SCRAP_DOCUMENTS, TRANSFER_FORM } from '@/lib/documentCategories'
 
 type Vehicle = {
   id: string
@@ -66,7 +66,7 @@ type ConfirmState = {
 type PreviewState = { items: { url: string; title: string }[]; index: number } | null
 type CostField = 'intake_cost' | 'market_value' | 'repair_cost'
 
-const STATUS_STEPS = STATUS_ORDER.map((key) => ({ key, label: STATUS_LABELS[key] }))
+const STATUS_STEPS = ALL_STATUSES.map((key) => ({ key, label: STATUS_LABELS[key] }))
 
 export default function FrontDeskModule({ embedded = false, detailOnly = false, initialVehicleId = null, onExit }: {
   embedded?: boolean
@@ -95,7 +95,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const [toast, setToast] = useState<ToastState>(null)
   const [confirmModal, setConfirmModal] = useState<ConfirmState>(null)
   const [previewMedia, setPreviewMedia] = useState<PreviewState>(null)
-  const [detailTab, setDetailTab] = useState<'overview' | 'claim' | 'documents' | 'photos' | 'workshop' | 'inspection'>('overview')
+  const [detailTab, setDetailTab] = useState<'overview' | 'claim' | 'documents' | 'photos' | 'workshop' | 'inspection' | 'transfer' | 'scrap'>('overview')
   // Cost edits (intake / market / repair) open a modal popup, then a confirm modal before saving.
   const [costEdit, setCostEdit] = useState<{ field: CostField; label: string; value: string } | null>(null)
   const [pendingCostSave, setPendingCostSave] = useState<{ field: CostField; label: string; amount: number } | null>(null)
@@ -344,13 +344,14 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
 
       const { data: publicURLData } = supabase.storage.from('vehicle-files').getPublicUrl(uploadData.path)
 
-      await supabase.from('vehicle_media').insert([{
+      const { error: recordError } = await supabase.from('vehicle_media').insert([{
         vehicle_id: selectedVehicle.id,
         media_type: 'document',
         category: category,
         file_url: publicURLData.publicUrl,
         uploaded_by: currentUserId,
       }])
+      if (recordError) throw recordError
 
       showToast('Document stored successfully!', 'success')
       const updatedMedia = await fetchVehicleMedia(selectedVehicle.id)
@@ -422,11 +423,11 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     })
   }
 
-  // Front desk does the final check, so unfinished third-party jobs stop the release.
-  async function hasPendingJobs(vehicleId: string): Promise<boolean> {
+  // Front desk does the final check, so unfinished third-party jobs stop the vehicle from being closed.
+  async function hasPendingJobs(vehicleId: string, target = 'Road Ready'): Promise<boolean> {
     const pending = pendingJobs(await fetchAssignmentsForVehicle(vehicleId))
     if (pending.length === 0) return false
-    showToast(pendingJobsMessage(pending.length), 'error')
+    showToast(pendingJobsMessage(pending.length, target), 'error')
     setDetailTab('workshop')
     return true
   }
@@ -460,6 +461,33 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
           showToast(`${selectedVehicle.plate_number} marked Road Ready — ready for hand-over.`, 'success')
           const list = await fetchActiveVehicles(userRole === 'admin' ? null : userCompanyId)
           setVehicles(list)
+        } catch (err) {
+          showToast(errorMessage(err, 'Failed to update status'), 'error')
+        }
+      }
+    })
+  }
+
+  function requestMarkScrapped() {
+    if (!selectedVehicle) return
+    const vehicle = selectedVehicle
+    setConfirmModal({
+      title: 'Mark as Scrapped',
+      message: `Mark vehicle ${vehicle.plate_number} as Scrapped? Its details can then only be viewed, but you can still upload its scrap papers. Only an administrator can reopen it.`,
+      confirmText: 'Mark as Scrapped',
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        setConfirmModal(null)
+        try {
+          if (await hasPendingJobs(vehicle.id, STATUS_LABELS[SCRAPPED])) return
+          // Re-read the stage, because this page can stay open after someone else moves the vehicle.
+          const current = await fetchVehicleStatus(vehicle.id)
+          if (isReleased(current)) throw new Error(viewOnlyMessage(current))
+          await updateVehicleStatus(vehicle.id, SCRAPPED)
+          setSelectedVehicle({ ...vehicle, status: SCRAPPED })
+          setDetailTab('scrap')
+          showToast(`${vehicle.plate_number} marked as Scrapped. Upload its papers here.`, 'success')
+          setVehicles(await fetchActiveVehicles(userRole === 'admin' ? null : userCompanyId))
         } catch (err) {
           showToast(errorMessage(err, 'Failed to update status'), 'error')
         }
@@ -616,8 +644,8 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   // Manager & admin detail view: read-only by default; "Edit Details" unlocks a staged edit session.
   // Front desk: editable while the job is open, locked once the vehicle is completed / road ready.
   const restrictedRole = userRole === 'manager' || userRole === 'admin'
-  const archivedStatus = selectedVehicle?.status === 'completed' || selectedVehicle?.status === 'road_ready'
-  // Road Ready is view-only for every role here; only the Admin Hub can reopen it.
+  const archivedStatus = selectedVehicle?.status === 'completed' || isReleased(selectedVehicle?.status)
+  // Road Ready and Scrapped are view-only for every role here; only the Admin Hub can reopen it.
   const released = isReleased(selectedVehicle?.status)
   const editing = restrictedRole && editMode && !released
   const canEditCore = restrictedRole ? editing : !archivedStatus
@@ -647,10 +675,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   async function handleSaveChanges() {
     setShowSaveDiscard(false)
     try {
-      // Releasing the vehicle: apply job changes first, then stop if any are unfinished.
-      if (stagedStatusChange === 'road_ready' && selectedVehicle) {
+      // Closing the vehicle: apply job changes first, then stop if any are unfinished.
+      if (stagedStatusChange && isReleased(stagedStatusChange) && selectedVehicle) {
         await commitAssignmentsRef.current?.()
-        if (await hasPendingJobs(selectedVehicle.id)) return
+        if (await hasPendingJobs(selectedVehicle.id, STATUS_LABELS[stagedStatusChange])) return
       }
       // Costs
       const costEntries = Object.entries(stagedCosts)
@@ -869,7 +897,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                       ? 'Repair complete — all photo evidence and documents are archived.'
                       : 'Repair complete. Fill in the Inspection tab, then press “Mark as Road Ready” to confirm the vehicle is ready.')}
                     {selectedVehicle.status === 'road_ready' && 'Vehicle is Road Ready. It can only be viewed.'}
-                    {!['intake', 'pending_before_photos', 'in_repair', 'pending_after_photos', 'completed', 'road_ready'].includes(selectedVehicle.status) && 'Managing this vehicle.'}
+                    {selectedVehicle.status === SCRAPPED && (restrictedRole
+                      ? 'Vehicle is Scrapped. It can only be viewed.'
+                      : 'Vehicle is Scrapped. Upload the JPJ form and the certificate of destruction in the Scrap tab.')}
+                    {!ALL_STATUSES.some((key) => key === selectedVehicle.status) && 'Managing this vehicle.'}
                   </p>
                   {!restrictedRole && selectedVehicle.status === 'completed' && (
                     <button
@@ -948,6 +979,8 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                   { key: 'photos' as const, label: 'Photos', count: photoCount },
                   { key: 'workshop' as const, label: 'Workshop', count: 0 },
                   { key: 'inspection' as const, label: 'Inspection', count: 0 },
+                  { key: 'transfer' as const, label: 'Transfer', count: 0 },
+                  ...(selectedVehicle.status === SCRAPPED ? [{ key: 'scrap' as const, label: 'Scrap', count: 0 }] : []),
                 ]).map(tab => (
                   <button
                     key={tab.key}
@@ -1011,6 +1044,18 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                     ))}
                   </dl>
                   </div>
+                  {!restrictedRole && !released && (
+                    <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-zinc-200 pt-5 sm:flex-row sm:items-center dark:border-zinc-800">
+                      <p className="text-[15px] text-zinc-600 dark:text-zinc-400">If this vehicle will not be repaired, close it as Scrapped.</p>
+                      <button
+                        type="button"
+                        onClick={requestMarkScrapped}
+                        className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-rose-300 px-4 text-[15px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950"
+                      >
+                        Mark as Scrapped
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1113,21 +1158,31 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 </div>
               )}
 
-              {/* --- Claim and Inspection tabs --- */}
+              {/* --- Claim, Inspection and Transfer tabs --- */}
               <BerDetailsPanel
                 key={`ber-${selectedVehicle.id}`}
                 vehicleId={selectedVehicle.id}
                 status={selectedVehicle.status}
                 role={userRole}
                 userId={currentUserId}
-                section={detailTab === 'claim' || detailTab === 'inspection' ? detailTab : null}
+                section={detailTab === 'claim' || detailTab === 'inspection' || detailTab === 'transfer' ? detailTab : null}
                 showToast={showToast}
-                certificate={renderDocumentCard(
-                  selectedVehicle,
-                  INSPECTION_CERTIFICATE,
-                  restrictedRole ? editing : canEditInspection(userRole, selectedVehicle.status),
-                )}
+                attachment={detailTab === 'inspection'
+                  ? renderDocumentCard(selectedVehicle, INSPECTION_CERTIFICATE, restrictedRole ? editing : canEditInspection(userRole, selectedVehicle.status))
+                  : detailTab === 'transfer'
+                    ? renderDocumentCard(selectedVehicle, TRANSFER_FORM, restrictedRole ? editing : canEditClaim(userRole, selectedVehicle.status))
+                    : null}
               />
+
+              {/* --- Scrap tab --- */}
+              {detailTab === 'scrap' && selectedVehicle.status === SCRAPPED && (
+                <div className="pt-6">
+                  <h3 className="mb-4 text-lg font-semibold">Scrap papers</h3>
+                  <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
+                    {SCRAP_DOCUMENTS.map((cat) => renderDocumentCard(selectedVehicle, cat, canEditScrapPapers(userRole, selectedVehicle.status)))}
+                  </div>
+                </div>
+              )}
 
               {/* --- Workshop tab (kept mounted so staged assignment ops survive tab switches) --- */}
               <div className={`pt-6 ${detailTab === 'workshop' ? '' : 'hidden'}`}>

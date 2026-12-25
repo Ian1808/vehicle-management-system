@@ -41,6 +41,11 @@ const STAGE_COLORS: Record<string, StageColor> = {
         soft: 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200',
         panel: 'border-green-300 bg-green-50 dark:border-green-800 dark:bg-green-950/40',
     },
+    scrapped: {
+        solid: 'bg-zinc-700 dark:bg-zinc-300',
+        soft: 'bg-zinc-700 text-white dark:bg-zinc-300 dark:text-zinc-900',
+        panel: 'border-zinc-400 bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800',
+    },
 }
 
 export function stageColor(status: string | null | undefined): StageColor {

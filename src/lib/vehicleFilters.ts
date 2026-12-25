@@ -29,6 +29,11 @@ export const STATUS_ORDER = [
     'road_ready',
 ] as const
 
+/** The other ending, for a vehicle that will not be repaired. It is not a step on the way to Road Ready. */
+export const SCRAPPED = 'scrapped'
+
+export const ALL_STATUSES = [...STATUS_ORDER, SCRAPPED] as const
+
 export const STATUS_LABELS: Record<string, string> = {
     intake: 'Intake',
     pending_before_photos: 'Before Repair',
@@ -36,6 +41,7 @@ export const STATUS_LABELS: Record<string, string> = {
     pending_after_photos: 'After Repair',
     completed: 'Completed',
     road_ready: 'Road Ready',
+    [SCRAPPED]: 'Scrapped',
 }
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [

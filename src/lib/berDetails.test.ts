@@ -3,6 +3,7 @@ import {
     berDetailsError,
     canEditClaim,
     canEditInspection,
+    canEditScrapPapers,
     CLAIM_FIELDS,
     cleanDetails,
     detailsProblem,
@@ -25,6 +26,13 @@ describe('who can edit', () => {
             expect(canEditInspection('front_desk', status)).toBe(false)
         }
         expect(canEditInspection('manager', 'completed')).toBe(false)
+    })
+
+    it('opens the scrap papers for front desk only once the vehicle is Scrapped', () => {
+        expect(canEditScrapPapers('front_desk', 'scrapped')).toBe(true)
+        expect(canEditScrapPapers('front_desk', 'completed')).toBe(false)
+        expect(canEditScrapPapers('manager', 'scrapped')).toBe(false)
+        expect(canEditClaim('front_desk', 'scrapped')).toBe(false)
     })
 })
 
@@ -51,6 +59,8 @@ describe('detailsProblem', () => {
         expect(detailsProblem({ accident_date: '2026-12-26' }, TODAY)).toContain('accident date')
         expect(detailsProblem({ inspection_result: 'passed' }, TODAY)).toContain('inspection date')
         expect(detailsProblem({ inspection_date: '2027-01-05', inspection_result: 'passed' }, TODAY)).toContain('future')
+        expect(detailsProblem({ transfer_date: TODAY }, TODAY)).toContain('new owner')
+        expect(detailsProblem({ transfer_date: '2026-12-26', new_owner_name: 'A' }, TODAY)).toContain('future')
     })
 })
 
@@ -65,6 +75,9 @@ describe('messages', () => {
         expect(
             berDetailsError("Could not find the table 'public.vehicle_ber_details' in the schema cache")
         ).toContain('005')
+        expect(
+            berDetailsError("Could not find the 'transfer_date' column of 'vehicle_ber_details' in the schema cache")
+        ).toContain('006')
         expect(berDetailsError('new row violates row-level security policy for table "vehicle_ber_details"')).toContain(
             'row-level security'
         )

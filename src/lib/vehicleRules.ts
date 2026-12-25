@@ -1,17 +1,21 @@
 // Rules shared by every screen that shows a vehicle. Pure functions, no I/O.
 
-/** A Road Ready vehicle is view-only for everyone. Only an admin can reopen it, by changing its status. */
+/** A Road Ready or Scrapped vehicle is finished, so it is view-only. Only an admin can reopen it, by changing its status. */
 export function isReleased(status: string | null | undefined): boolean {
-    return status === 'road_ready'
+    return status === 'road_ready' || status === 'scrapped'
 }
 
-/** Third-party jobs that still have to be finished or removed before release. */
+export function viewOnlyMessage(status: string | null | undefined): string {
+    return `This vehicle is ${status === 'scrapped' ? 'Scrapped' : 'Road Ready'} and can only be viewed.`
+}
+
+/** Third-party jobs that still have to be finished or removed before the vehicle is closed. */
 export function pendingJobs<T extends { status: string }>(assignments: T[]): T[] {
     return assignments.filter((a) => a.status !== 'completed')
 }
 
-export function pendingJobsMessage(count: number): string {
-    return `${count} third-party job${count === 1 ? ' is' : 's are'} still pending. Finish or remove ${count === 1 ? 'it' : 'them'} in the Workshop tab before marking this vehicle Road Ready.`
+export function pendingJobsMessage(count: number, target = 'Road Ready'): string {
+    return `${count} third-party job${count === 1 ? ' is' : 's are'} still pending. Finish or remove ${count === 1 ? 'it' : 'them'} in the Workshop tab before marking this vehicle ${target}.`
 }
 
 /**
@@ -21,5 +25,12 @@ export function pendingJobsMessage(count: number): string {
 export function vehicleSaveError(message: string): string {
     return message.includes('bank_name')
         ? 'The Bank field is not set up in the database yet, so nothing was saved. Leave Bank unchanged, or ask your administrator to run the bank database update.'
+        : message
+}
+
+/** Explains a refused Scrapped status when migrations/006_transfer_and_scrapped.sql has not been run yet. */
+export function statusSaveError(message: string): string {
+    return /check constraint|invalid input value for enum/i.test(message)
+        ? 'The database does not accept this status yet. Ask your administrator to run database update 006.'
         : message
 }

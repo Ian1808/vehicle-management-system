@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/client'
+import { statusSaveError } from '@/lib/vehicleRules'
 
 const supabase = createClient()
 
@@ -89,7 +90,7 @@ export async function updateVehicleStatus(vehicleId: string, newStatus: string) 
         .update({ status: newStatus })
         .eq('id', vehicleId)
 
-    if (error) throw new Error(error.message)
+    if (error) throw new Error(statusSaveError(error.message))
     return true
 }
 

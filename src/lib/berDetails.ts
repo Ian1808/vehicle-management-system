@@ -1,4 +1,4 @@
-// Claim and inspection details of a BER (beyond economic repair) vehicle.
+// Claim, inspection and ownership transfer details of a BER (beyond economic repair) vehicle.
 // Front desk fills them in; managers and admins read them. Pure functions, no I/O.
 
 import { isReleased } from './vehicleRules'
@@ -18,7 +18,13 @@ export type InspectionDetails = {
     inspection_result: string | null
 }
 
-export type BerDetails = ClaimDetails & InspectionDetails
+export type TransferDetails = {
+    insurer_papers_date: string | null
+    transfer_date: string | null
+    new_owner_name: string | null
+}
+
+export type BerDetails = ClaimDetails & InspectionDetails & TransferDetails
 export type BerField = keyof BerDetails
 
 export const CLAIM_FIELDS: (keyof ClaimDetails)[] = [
@@ -36,6 +42,8 @@ export const INSPECTION_FIELDS: (keyof InspectionDetails)[] = [
     'inspection_result',
 ]
 
+export const TRANSFER_FIELDS: (keyof TransferDetails)[] = ['insurer_papers_date', 'transfer_date', 'new_owner_name']
+
 export const LOSS_TYPE_LABELS: Record<string, string> = {
     ber: 'BER (can be repaired)',
     atl: 'Total loss (scrap only)',
@@ -46,6 +54,7 @@ export const INSPECTION_RESULT_LABELS: Record<string, string> = {
     failed: 'Failed',
 }
 
+/** The claim and the ownership transfer stay open until the vehicle is Road Ready or Scrapped. */
 export function canEditClaim(role: string, status: string | null | undefined): boolean {
     return role === 'front_desk' && !isReleased(status)
 }
@@ -53,6 +62,11 @@ export function canEditClaim(role: string, status: string | null | undefined): b
 /** The inspection happens after the repair, so it opens once the vehicle is Completed. */
 export function canEditInspection(role: string, status: string | null | undefined): boolean {
     return role === 'front_desk' && status === 'completed'
+}
+
+/** The K1C form and certificate of destruction usually arrive after the vehicle is marked Scrapped. */
+export function canEditScrapPapers(role: string, status: string | null | undefined): boolean {
+    return role === 'front_desk' && status === 'scrapped'
 }
 
 /** Trims every value and turns blanks into null, because a date column rejects ''. */
@@ -67,6 +81,11 @@ export function detailsProblem(details: Partial<BerDetails>, today: string): str
     if (details.inspection_result && details.inspection_date && details.inspection_date > today) {
         return 'An inspection with a future date cannot have a result yet.'
     }
+    if (details.insurer_papers_date && details.insurer_papers_date > today) {
+        return 'The date the insurer’s papers were received cannot be in the future.'
+    }
+    if (details.transfer_date && details.transfer_date > today) return 'The transfer date cannot be in the future.'
+    if (details.transfer_date && !details.new_owner_name) return 'Enter the new owner before the transfer date.'
     return null
 }
 
@@ -77,9 +96,12 @@ export function inspectionWarning(details: Partial<BerDetails> | null): string |
     return 'No inspection result has been recorded.'
 }
 
-/** Explains the error the database gives when migrations/005_vehicle_ber_details.sql has not been run. */
+/** Explains the errors the database gives when migrations 005 or 006 have not been run. */
 export function berDetailsError(message: string): string {
+    if (TRANSFER_FIELDS.some((field) => message.includes(field)) && /schema cache|does not exist/i.test(message)) {
+        return 'Ownership transfer is not set up in the database yet. Ask your administrator to run database update 006.'
+    }
     return message.includes('vehicle_ber_details') && /schema cache|does not exist/i.test(message)
-        ? 'Claim and inspection details are not set up in the database yet. Ask your administrator to run database update 005.'
+        ? 'These details are not set up in the database yet. Ask your administrator to run database update 005.'
         : message
 }

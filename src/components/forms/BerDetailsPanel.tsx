@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react'
 import { errorMessage } from '@/lib/errors'
 import {
     canEditClaim, canEditInspection, CLAIM_FIELDS, cleanDetails, detailsProblem, INSPECTION_FIELDS,
-    INSPECTION_RESULT_LABELS, LOSS_TYPE_LABELS, type BerDetails, type BerField,
+    INSPECTION_RESULT_LABELS, LOSS_TYPE_LABELS, TRANSFER_FIELDS, type BerDetails, type BerField,
 } from '@/lib/berDetails'
 import { fetchBerDetails, saveBerDetails } from '@/services/berDetailsService'
 import { fetchVehicleStatus } from '@/services/vehicleService'
+import { isReleased } from '@/lib/vehicleRules'
 
 type FieldSpec = { key: BerField; label: string; placeholder?: string; type?: 'date'; options?: Record<string, string> }
 type Values = Partial<Record<BerField, string>>
@@ -27,6 +28,29 @@ const INSPECTION: FieldSpec[] = [
     { key: 'inspection_result', label: 'Result', options: INSPECTION_RESULT_LABELS },
 ]
 
+const TRANSFER: FieldSpec[] = [
+    { key: 'insurer_papers_date', label: 'Insurer’s papers received', type: 'date' },
+    { key: 'new_owner_name', label: 'New owner', placeholder: 'Workshop or buyer' },
+    { key: 'transfer_date', label: 'JPJ transfer date', type: 'date' },
+]
+
+export type BerSection = 'claim' | 'inspection' | 'transfer'
+
+type SectionSpec = {
+    title: string
+    /** Used in "Save … details" and "… details saved." */
+    name: string
+    fields: FieldSpec[]
+    keys: BerField[]
+    allowed: (role: string, status: string | null | undefined) => boolean
+}
+
+const SECTIONS: Record<BerSection, SectionSpec> = {
+    claim: { title: 'Claim details', name: 'claim', fields: CLAIM, keys: CLAIM_FIELDS, allowed: canEditClaim },
+    inspection: { title: 'Inspection after repair', name: 'inspection', fields: INSPECTION, keys: INSPECTION_FIELDS, allowed: canEditInspection },
+    transfer: { title: 'Ownership transfer', name: 'transfer', fields: TRANSFER, keys: TRANSFER_FIELDS, allowed: canEditClaim },
+}
+
 // Local calendar day, not UTC: before 8 AM in Malaysia the UTC date is still yesterday.
 function localToday(): string {
     const now = new Date()
@@ -34,7 +58,7 @@ function localToday(): string {
 }
 
 function toValues(details: BerDetails | null): Values {
-    return Object.fromEntries([...CLAIM_FIELDS, ...INSPECTION_FIELDS].map((key) => [key, details?.[key] ?? '']))
+    return Object.fromEntries([...CLAIM_FIELDS, ...INSPECTION_FIELDS, ...TRANSFER_FIELDS].map((key) => [key, details?.[key] ?? '']))
 }
 
 function displayValue(field: FieldSpec, value: string | undefined): string {
@@ -53,13 +77,13 @@ type BerDetailsPanelProps = {
     role: string
     userId: string | null
     /** Which section is on screen. The panel stays mounted, so typed entries survive a tab switch. */
-    section: 'claim' | 'inspection' | null
+    section: BerSection | null
     showToast: (message: string, type: 'success' | 'error') => void
-    /** The certificate upload, shown under the inspection details. */
-    certificate?: React.ReactNode
+    /** The section's document upload, shown under its details. */
+    attachment?: React.ReactNode
 }
 
-export default function BerDetailsPanel({ vehicleId, status, role, userId, section, showToast, certificate }: BerDetailsPanelProps) {
+export default function BerDetailsPanel({ vehicleId, status, role, userId, section, showToast, attachment }: BerDetailsPanelProps) {
     const [saved, setSaved] = useState<Values>({})
     const [values, setValues] = useState<Values>({})
     const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
@@ -77,7 +101,7 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
             })
             .catch((err) => {
                 if (!current) return
-                setLoadError(errorMessage(err, 'Could not load the claim and inspection details.'))
+                setLoadError(errorMessage(err, 'Could not load these details.'))
                 setLoadState('failed')
             })
         return () => { current = false }
@@ -86,10 +110,7 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
     if (!section) return null
     if (loadState === 'loading') return <p className="pt-6 text-[15px] text-zinc-600 dark:text-zinc-400">Loading details…</p>
 
-    const isClaim = section === 'claim'
-    const fields = isClaim ? CLAIM : INSPECTION
-    const keys: BerField[] = isClaim ? CLAIM_FIELDS : INSPECTION_FIELDS
-    const allowed = isClaim ? canEditClaim : canEditInspection
+    const { title, name, fields, keys, allowed } = SECTIONS[section]
     const canEdit = loadState === 'ready' && allowed(role, status)
     const changed = keys.some((key) => (values[key] ?? '') !== (saved[key] ?? ''))
 
@@ -109,9 +130,9 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
             }
             const stored = toValues(await saveBerDetails(vehicleId, details, userId))
             setSaved(stored)
-            // Keep anything typed but not yet saved in the other section.
+            // Keep anything typed but not yet saved in the other sections.
             setValues((now) => ({ ...now, ...Object.fromEntries(keys.map((key) => [key, stored[key]])) }))
-            showToast(isClaim ? 'Claim details saved.' : 'Inspection details saved.', 'success')
+            showToast(`${name[0].toUpperCase()}${name.slice(1)} details saved.`, 'success')
         } catch (err) {
             showToast(errorMessage(err, 'Could not save. Please try again.'), 'error')
         } finally {
@@ -119,7 +140,7 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
         }
     }
 
-    const hint = !isClaim && role === 'front_desk' && !canEdit && status !== 'road_ready'
+    const hint = section === 'inspection' && role === 'front_desk' && !canEdit && !isReleased(status)
         ? 'You can fill this in once the repair is completed.'
         : null
 
@@ -127,7 +148,7 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
 
     return (
         <div className="max-w-3xl pt-6">
-            <h3 className="text-lg font-semibold">{isClaim ? 'Claim details' : 'Inspection after repair'}</h3>
+            <h3 className="text-lg font-semibold">{title}</h3>
             {loadState === 'failed' && (
                 <p role="alert" className="mt-2 text-[15px] text-rose-700 dark:text-rose-400">{loadError}</p>
             )}
@@ -159,7 +180,7 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
                     </div>
                     <div className="mt-5 flex flex-wrap items-center gap-3">
                         <button type="submit" disabled={saving || !changed} className="min-h-11 cursor-pointer rounded-lg bg-brand-600 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-50">
-                            {saving ? 'Saving…' : isClaim ? 'Save claim details' : 'Save inspection details'}
+                            {saving ? 'Saving…' : `Save ${name} details`}
                         </button>
                         {changed && !saving && <span className="text-sm font-medium text-brand-700 dark:text-brand-300">Not saved yet</span>}
                     </div>
@@ -175,7 +196,7 @@ export default function BerDetailsPanel({ vehicleId, status, role, userId, secti
                 </dl>
             ))}
 
-            {!isClaim && certificate && <div className="mt-6 max-w-sm">{certificate}</div>}
+            {attachment && <div className="mt-6 max-w-sm">{attachment}</div>}
         </div>
     )
 }

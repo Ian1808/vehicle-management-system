@@ -24,7 +24,7 @@ import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, type VehicleFilters } from '@/lib/vehicleFilters'
 import { fileSrc } from '@/lib/fileAccess'
-import { isReleased } from '@/lib/vehicleRules'
+import { isReleased, viewOnlyMessage } from '@/lib/vehicleRules'
 import { fetchVehicleStatus } from '@/services/vehicleService'
 import PhotoEvidenceCell from '@/components/technician/PhotoEvidenceCell'
 import Icon from '@/components/ui/Icon'
@@ -525,9 +525,10 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
     // Re-reads the status, because this page can stay open after front desk releases the vehicle.
     async function assertNotReleased(assignment: VehicleAssignment) {
-        if (!isReleased(await fetchVehicleStatus(assignment.vehicle_id))) return
+        const status = await fetchVehicleStatus(assignment.vehicle_id)
+        if (!isReleased(status)) return
         await reloadMyAssignments()
-        throw new Error('This vehicle is Road Ready and can only be viewed.')
+        throw new Error(viewOnlyMessage(status))
     }
 
     async function handleThirdPartyUpload(assignment: VehicleAssignment, file: File | null) {
@@ -753,7 +754,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                             </div>
                                             {locked ? (
                                                 <p className="text-xs font-semibold text-zinc-500">
-                                                    <Icon name="lock" /> Vehicle is Road Ready — view only.
+                                                    <Icon name="lock" /> {viewOnlyMessage(a.vehicles?.status)}
                                                 </p>
                                             ) : (
                                                 <div className="flex flex-wrap gap-2">
