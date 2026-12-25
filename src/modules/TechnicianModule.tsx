@@ -5,9 +5,10 @@ import { createClient } from '@/utils/supabase/client'
 import { addWatermarkToFile } from '@/utils/watermark'
 import { errorMessage } from '@/lib/errors'
 import { useTheme } from '@/lib/theme'
+import { EXTRA_GROUP_LABELS, extraPhotoCategory, extraPhotoGroup, extraPhotoLabel, type ExtraPhotoGroup } from '@/lib/extraPhotos'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { uniqueFileSuffix } from '@/lib/uploadUtils'
-import { getPhotoStageRules, getStageTab } from '@/lib/photoStages'
+import { getPhotoStageRules, getStageTab, type PhotoGroupKey } from '@/lib/photoStages'
 import { completeAssignment, type VehicleAssignment } from '@/services/assignmentService'
 import Toast from '@/components/ui/Toast'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -71,7 +72,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     const [toast, setToast] = useState<ToastState>(null)
     const [confirmModal, setConfirmModal] = useState<ConfirmState>(null)
     const [previewMedia, setPreviewMedia] = useState<PreviewState>(null)
-    const [photoGroup, setPhotoGroup] = useState<'before' | 'after' | 'additional'>('before')
+    const [photoGroup, setPhotoGroup] = useState<PhotoGroupKey>('before')
     const { isDark } = useTheme()
 
     // Additional Evidence Photos State
@@ -98,10 +99,10 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
 
-    function openAdditionalGallery(clickedUrl: string) {
-        const items = additionalPhotos.map(item => ({
+    function openExtraGallery(clickedUrl: string) {
+        const items = activeExtraPhotos.map(item => ({
             url: item.file_url,
-            title: `${selectedVehicle?.plate_number ?? ''} - ${item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')} (Additional)`,
+            title: `${selectedVehicle?.plate_number ?? ''} - ${extraPhotoLabel(item.category)} (${EXTRA_GROUP_LABELS[activeExtraGroup ?? 'additional']})`,
         }))
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
@@ -255,7 +256,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
 
         setPendingAdditionalFile(file)
-        setCustomPhotoLabel('Additional Detail')
+        setCustomPhotoLabel('')
         setShowLabelModal(true)
         e.target.value = ''
     }
@@ -264,14 +265,13 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         if (!pendingAdditionalFile || !selectedVehicle) return
         setShowLabelModal(false)
 
-        const labelClean = customPhotoLabel.trim() || 'Additional Detail'
-        const labelKey = labelClean.toLowerCase().replace(/[^a-z0-9]/g, '_')
-        const categoryKey = `extra_${labelKey}_${crypto.randomUUID().slice(0, 8)}`
+        const group = activeExtraGroup ?? 'additional'
+        const categoryKey = extraPhotoCategory(group, customPhotoLabel)
 
         setConfirmModal({
-            title: 'Upload Additional Photo',
-            message: `Upload and watermark additional photo labeled "${labelClean}"?`,
-            confirmText: 'Upload Additional Photo',
+            title: `Upload ${EXTRA_GROUP_LABELS[group]} Photo`,
+            message: `Watermark and upload this photo as "${extraPhotoLabel(categoryKey)}"?`,
+            confirmText: 'Upload Photo',
             confirmVariant: 'primary',
             onConfirm: () => executePhotoUpload(pendingAdditionalFile, categoryKey, 'photo_additional'),
         })
@@ -287,7 +287,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         showToast(`Watermarking & uploading photo...`, 'success')
 
         try {
-            const phaseText = mediaType === 'photo_before' ? 'BEFORE' : mediaType === 'photo_after' ? 'AFTER' : 'EXTRA EVIDENCE'
+            const phaseText = mediaType === 'photo_before' ? 'BEFORE' : mediaType === 'photo_after' ? 'AFTER' : extraPhotoGroup({ media_type: mediaType, category: categoryKey }) === 'repairing' ? 'REPAIRING' : 'EXTRA EVIDENCE'
             const watermarkText = `CONFIDENTIAL • ${selectedVehicle.plate_number} • ${categoryKey.toUpperCase()} • ${phaseText}`
             const fileToUpload = await addWatermarkToFile(file, watermarkText)
 
@@ -310,13 +310,14 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
             const { data: publicURLData } = supabase.storage.from('vehicle-files').getPublicUrl(uploadData.path)
 
-            await supabase.from('vehicle_media').insert([{
+            const { error: insertErr } = await supabase.from('vehicle_media').insert([{
                 vehicle_id: selectedVehicle.id,
                 media_type: mediaType,
                 category: categoryKey,
                 file_url: publicURLData.publicUrl,
                 uploaded_by: currentUserId,
             }])
+            if (insertErr) throw insertErr
 
             showToast('Photo uploaded successfully!', 'success')
             const { data: updatedMedia } = await supabase.from('vehicle_media').select('*').eq('vehicle_id', selectedVehicle.id)
@@ -330,9 +331,9 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
     function handleRemovePhoto(item: MediaItem) {
         if (!selectedVehicle) return
-        const phase = item.media_type === 'photo_before' ? 'before repair' : item.media_type === 'photo_after' ? 'after repair' : 'additional'
+        const phase = item.media_type === 'photo_before' ? 'before repair' : item.media_type === 'photo_after' ? 'after repair' : extraPhotoGroup(item) ?? 'additional'
         const catLabel = item.media_type === 'photo_additional'
-            ? item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')
+            ? extraPhotoLabel(item.category)
             : (PHOTO_CATEGORIES.find(c => c.key === item.category)?.label || item.category)
         setConfirmModal({
             title: 'Remove Photo',
@@ -366,10 +367,12 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     const totalAngles = PHOTO_CATEGORIES.length
     const beforeCapturedAngles = PHOTO_CATEGORIES.filter(c => mediaItems.some(m => m.media_type === 'photo_before' && m.category === c.key)).length
     const afterCapturedAngles = PHOTO_CATEGORIES.filter(c => mediaItems.some(m => m.media_type === 'photo_after' && m.category === c.key)).length
-    const additionalPhotos = mediaItems.filter(m => m.media_type === 'photo_additional')
+    const additionalPhotos = mediaItems.filter(m => extraPhotoGroup(m) === 'additional')
+    const repairingPhotos = mediaItems.filter(m => extraPhotoGroup(m) === 'repairing')
     const stage = selectedVehicle ? getPhotoStageRules(selectedVehicle.status) : null
     const beforeMode = stage?.before ?? 'readonly'
     const afterMode = stage?.after ?? 'readonly'
+    const repairingMode = stage?.repairing ?? 'readonly'
     const additionalMode = stage?.additional ?? 'readonly'
     const showBeforeSection = beforeMode !== 'hidden'
     const showAfterSection = afterMode !== 'hidden'
@@ -377,12 +380,15 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
     // Photo evidence tabs — one group at a time (same pattern as Front Desk)
     const photoGroups = [
         { key: 'before' as const, label: 'Before Repair', count: beforeCapturedAngles, total: totalAngles, shown: showBeforeSection },
+        { key: 'repairing' as const, label: EXTRA_GROUP_LABELS.repairing, count: repairingPhotos.length, total: 0, shown: repairingMode !== 'hidden' },
         { key: 'after' as const, label: 'After Repair', count: afterCapturedAngles, total: totalAngles, shown: showAfterSection },
         { key: 'additional' as const, label: 'Additional', count: additionalPhotos.length, total: 0, shown: additionalMode !== 'hidden' },
     ].filter(g => g.shown)
     const activePhotoGroup = photoGroups.some(g => g.key === photoGroup) ? photoGroup : (photoGroups[0]?.key ?? null)
     const activeGroupMeta = photoGroups.find(g => g.key === activePhotoGroup)
-    const activeGroupMode = activePhotoGroup === 'before' ? beforeMode : activePhotoGroup === 'after' ? afterMode : additionalMode
+    const activeGroupMode = activePhotoGroup === 'before' ? beforeMode : activePhotoGroup === 'after' ? afterMode : activePhotoGroup === 'repairing' ? repairingMode : additionalMode
+    const activeExtraGroup: ExtraPhotoGroup | null = activePhotoGroup === 'repairing' || activePhotoGroup === 'additional' ? activePhotoGroup : null
+    const activeExtraPhotos = activeExtraGroup === 'repairing' ? repairingPhotos : additionalPhotos
 
     function handleStartRepair() {
         if (!selectedVehicle) return
@@ -462,7 +468,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
               : selectedVehicle?.status === 'pending_after_photos'
                 ? { run: handleCompleteVehicle, label: 'Mark completed', complete: afterCapturedAngles === totalAngles, early: `Complete with ${afterCapturedAngles} of ${totalAngles} photos` }
                 : null
-    const capturePhase = activeGroupMode === 'edit' && activePhotoGroup !== 'additional' ? activePhotoGroup : null
+    const capturePhase = activeGroupMode === 'edit' && (activePhotoGroup === 'before' || activePhotoGroup === 'after') ? activePhotoGroup : null
     const nextAngle = capturePhase
         ? PHOTO_CATEGORIES.find(cat => !mediaItems.some(m => m.media_type === `photo_${capturePhase}` && m.category === cat.key))
         : undefined
@@ -635,13 +641,14 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
             {showLabelModal && (
                 <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                     <div className={`border rounded-xl shadow-xl max-w-sm w-full p-6 ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'}`}>
-                        <h3 className={`text-base font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Label Additional Photo</h3>
-                        <p className={`text-[13px] mb-4 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Enter a clear description for this extra evidence photo:</p>
+                        <h3 className={`text-base font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>Label this photo</h3>
+                        <p className={`text-[13px] mb-4 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>What does it show?</p>
                         <input
                             type="text"
                             value={customPhotoLabel}
                             onChange={(e) => setCustomPhotoLabel(e.target.value)}
-                            placeholder="e.g. Scratched Bumper Detail"
+                            aria-label="Photo label"
+                            placeholder={activeExtraGroup === 'repairing' ? 'e.g. New bumper fitted' : 'e.g. Scratched bumper'}
                             className={`w-full border rounded-lg p-3 text-[13px] mb-6 focus:outline-none focus:ring-2 focus:ring-brand-500 ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-300 text-zinc-800'}`}
                         />
                         <div className="flex gap-3">
@@ -870,19 +877,19 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                         </ul>
                                     )}
 
-                                    {activePhotoGroup === 'additional' && (
+                                    {activeExtraGroup && (
                                         <div className="space-y-4">
                                             <div className={`border rounded-xl p-4 sm:p-5 ${innerCard}`}>
                                                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                                                     <div>
-                                                        <h3 className={`font-semibold text-sm ${isDark ? 'text-brand-300' : 'text-brand-700'}`}>Additional Evidence Photos</h3>
-                                                        <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Upload close-up damage details, part codes, or extra inspection angles.</p>
+                                                        <h3 className={`font-semibold text-sm ${isDark ? 'text-brand-300' : 'text-brand-700'}`}>{EXTRA_GROUP_LABELS[activeExtraGroup]} photos</h3>
+                                                        <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>{activeExtraGroup === 'repairing' ? 'Show the work as it happens. Optional, add as many as you like.' : 'Close-ups of damage, part codes or extra angles.'}</p>
                                                     </div>
-                                                    {additionalMode === 'edit' && (
+                                                    {activeGroupMode === 'edit' && (
                                                         <div className="flex gap-2">
                                                             <label
                                                                 htmlFor="tech-input-additional"
-                                                                className="text-[13px] bg-brand-600 hover:bg-brand-500 text-white px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer inline-block transition-colors"
+                                                                className="text-[13px] bg-brand-600 hover:bg-brand-500 text-white px-4 min-h-11 rounded-lg font-semibold cursor-pointer inline-flex items-center transition-colors"
                                                             >
                                                                 {uploadingKey ? 'Uploading…' : 'Take Photo'}
                                                             </label>
@@ -896,7 +903,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                             />
                                                             <label
                                                                 htmlFor="tech-input-additional-file"
-                                                                className={`text-[13px] px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer inline-block transition-colors ${isDark ? 'bg-zinc-700 hover:bg-zinc-600 text-white' : 'bg-zinc-200 hover:bg-zinc-300 text-zinc-700'}`}
+                                                                className={`text-[13px] px-4 min-h-11 rounded-lg font-semibold cursor-pointer inline-flex items-center transition-colors ${isDark ? 'bg-zinc-700 hover:bg-zinc-600 text-white' : 'bg-zinc-200 hover:bg-zinc-300 text-zinc-700'}`}
                                                             >
                                                                 {uploadingKey ? 'Uploading…' : 'Upload'}
                                                             </label>
@@ -911,27 +918,26 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                                     )}
                                                 </div>
 
-                                                {additionalPhotos.length === 0 ? (
+                                                {activeExtraPhotos.length === 0 ? (
                                                     <div className={`border border-dashed rounded-lg p-4 text-center text-[13px] font-medium ${isDark ? 'bg-zinc-950/50 border-zinc-800 text-zinc-500' : 'bg-zinc-50 border-zinc-300 text-zinc-500'}`}>
-                                                        {additionalMode === 'edit' ? 'No additional evidence photos uploaded yet. Take or upload a photo to add one.' : 'No additional evidence photos uploaded by the technician.'}
+                                                        {activeGroupMode === 'edit' ? 'No photos yet. Take or upload one to add it.' : 'No photos were added.'}
                                                     </div>
                                                 ) : (
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                        {additionalPhotos.map((item) => {
-                                                            const displayTitle = item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')
+                                                        {activeExtraPhotos.map((item) => {
+                                                            const displayTitle = extraPhotoLabel(item.category)
                                                             return (
                                                                 <div key={item.id} className={`border rounded-lg p-3.5 flex flex-col justify-between gap-2.5 ${isDark ? 'bg-zinc-950/80 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                                                                     <div className="flex items-center justify-between gap-2">
-                                                                        <p className={`text-[13px] font-semibold capitalize ${isDark ? 'text-brand-300' : 'text-brand-700'}`}>{displayTitle}</p>
-                                                                        <p className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}><Icon name="check" /> Extra Evidence</p>
+                                                                        <p className={`text-[13px] font-semibold ${isDark ? 'text-brand-300' : 'text-brand-700'}`}>{displayTitle}</p>
                                                                     </div>
                                                                     <PhotoThumb
                                                                         url={item.file_url}
                                                                         alt={`${selectedVehicle?.plate_number ?? ''} - ${displayTitle}`}
-                                                                        onClick={() => openAdditionalGallery(item.file_url)}
+                                                                        onClick={() => openExtraGallery(item.file_url)}
                                                                         className="h-40"
                                                                     />
-                                                                    {additionalMode === 'edit' && (
+                                                                    {activeGroupMode === 'edit' && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => handleRemovePhoto(item)}

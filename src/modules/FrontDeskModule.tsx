@@ -8,7 +8,8 @@ import { fetchActiveVehicles, fetchVehicleMedia, insertVehicle, updateVehicleSta
 import { useTheme } from '@/lib/theme'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { uniqueFileSuffix } from '@/lib/uploadUtils'
-import { getPhotoStageRules } from '@/lib/photoStages'
+import { EXTRA_GROUP_LABELS, extraPhotoGroup, extraPhotoLabel, type ExtraPhotoGroup } from '@/lib/extraPhotos'
+import { getPhotoStageRules, type PhotoGroupKey } from '@/lib/photoStages'
 import VehicleIntakeModal, { type OcrScanPayload } from '@/components/forms/VehicleIntakeModal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PreviewModal from '@/components/ui/PreviewModal'
@@ -67,10 +68,6 @@ type CostField = 'intake_cost' | 'market_value' | 'repair_cost'
 
 const STATUS_STEPS = STATUS_ORDER.map((key) => ({ key, label: STATUS_LABELS[key] }))
 
-function additionalLabel(category: string): string {
-  return category.replace(/^extra_/, '').replace(/_[a-f0-9]{8}$/i, '').replace(/_/g, ' ')
-}
-
 export default function FrontDeskModule({ embedded = false, detailOnly = false, initialVehicleId = null, onExit }: {
   embedded?: boolean
   detailOnly?: boolean
@@ -84,10 +81,12 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const [vehicleQuery, setVehicleQuery] = useState('')
   const [vehicleFilters, setVehicleFilters] = useState<VehicleFilters>(DEFAULT_VEHICLE_FILTERS)
   const filteredVehicles = applyVehicleFilters(filterVehicles(vehicles, vehicleQuery), vehicleFilters)
-  const additionalPhotos = mediaItems.filter(m => m.media_type === 'photo_additional')
+  const additionalPhotos = mediaItems.filter(m => extraPhotoGroup(m) === 'additional')
+  const repairingPhotos = mediaItems.filter(m => extraPhotoGroup(m) === 'repairing')
   const photoStage = selectedVehicle ? getPhotoStageRules(selectedVehicle.status) : null
   const showBefore = photoStage?.before !== 'hidden'
   const showAfter = photoStage?.after !== 'hidden'
+  const showRepairing = photoStage?.repairing !== 'hidden'
   const showAdditional = photoStage?.additional !== 'hidden'
 
   // Modals & UI State
@@ -101,7 +100,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const [costEdit, setCostEdit] = useState<{ field: CostField; label: string; value: string } | null>(null)
   const [pendingCostSave, setPendingCostSave] = useState<{ field: CostField; label: string; amount: number } | null>(null)
   const [costSaving, setCostSaving] = useState(false)
-  const [photoGroup, setPhotoGroup] = useState<'before' | 'after' | 'additional'>('before')
+  const [photoGroup, setPhotoGroup] = useState<PhotoGroupKey>('before')
   const [editMode, setEditMode] = useState(false)
   // Manager edit session staging — nothing persists until Save is confirmed.
   const [stagedCosts, setStagedCosts] = useState<Partial<Record<CostField, number>>>({})
@@ -604,10 +603,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
   }
 
-  function openAdditionalGallery(clickedUrl: string) {
-    const items = additionalPhotos.map(item => ({
+  function openExtraGallery(group: ExtraPhotoGroup, clickedUrl: string) {
+    const items = (group === 'repairing' ? repairingPhotos : additionalPhotos).map(item => ({
       url: item.file_url,
-      title: `${selectedVehicle?.plate_number ?? ''} - ${additionalLabel(item.category)} (Additional)`,
+      title: `${selectedVehicle?.plate_number ?? ''} - ${extraPhotoLabel(item.category)} (${EXTRA_GROUP_LABELS[group]})`,
     }))
     setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
   }
@@ -699,13 +698,16 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const docCount = countIntakeDocuments(mediaItems)
   const beforePhotos = mediaItems.filter(m => m.media_type === 'photo_before')
   const afterPhotos = mediaItems.filter(m => m.media_type === 'photo_after')
-  const photoCount = beforePhotos.length + afterPhotos.length
+  const photoCount = beforePhotos.length + repairingPhotos.length + afterPhotos.length + additionalPhotos.length
   const visiblePhotoGroups = [
     ...(showBefore ? [{ key: 'before' as const, label: 'Before Repair', count: beforePhotos.length }] : []),
+    ...(showRepairing ? [{ key: 'repairing' as const, label: EXTRA_GROUP_LABELS.repairing, count: repairingPhotos.length }] : []),
     ...(showAfter ? [{ key: 'after' as const, label: 'After Repair', count: afterPhotos.length }] : []),
     ...(showAdditional ? [{ key: 'additional' as const, label: 'Additional', count: additionalPhotos.length }] : []),
   ]
   const activePhotoGroup = visiblePhotoGroups.some(g => g.key === photoGroup) ? photoGroup : (visiblePhotoGroups[0]?.key ?? 'before')
+  const activeExtraGroup: ExtraPhotoGroup | null = activePhotoGroup === 'repairing' || activePhotoGroup === 'additional' ? activePhotoGroup : null
+  const activeExtraPhotos = activeExtraGroup === 'repairing' ? repairingPhotos : additionalPhotos
 
   function renderDocumentCard(vehicle: Vehicle, cat: string, canEdit: boolean) {
     const doc = mediaItems.find(m => m.media_type === 'document' && m.category === cat)
@@ -1086,19 +1088,19 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                     </div>
                   )}
 
-                  {activePhotoGroup === 'additional' && (
+                  {activeExtraGroup && (
                     <div className="mt-5">
-                      {additionalPhotos.length === 0 ? (
-                        <p className={`text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>No additional photos uploaded by technician.</p>
+                      {activeExtraPhotos.length === 0 ? (
+                        <p className={`text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>No {EXTRA_GROUP_LABELS[activeExtraGroup].toLowerCase()} photos yet.</p>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                          {additionalPhotos.map((item) => (
+                          {activeExtraPhotos.map((item) => (
                             <div key={item.id} className={`border rounded-xl p-4 flex flex-col justify-between ${innerCard}`}>
                               <div>
-                                <p className={`text-[13px] font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{additionalLabel(item.category)}</p>
+                                <p className={`text-[13px] font-semibold mb-1 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{extraPhotoLabel(item.category)}</p>
                                 <p className="text-xs font-medium text-brand-700 dark:text-brand-400 mb-3"><Icon name="check" /> Captured</p>
                               </div>
-                              <PhotoThumb url={item.file_url} alt={`${selectedVehicle.plate_number} - ${additionalLabel(item.category)} (Additional)`} onClick={() => openAdditionalGallery(item.file_url)} className="h-40" />
+                              <PhotoThumb url={item.file_url} alt={`${selectedVehicle.plate_number} - ${extraPhotoLabel(item.category)} (${EXTRA_GROUP_LABELS[activeExtraGroup]})`} onClick={() => openExtraGallery(activeExtraGroup, item.file_url)} className="h-40" />
                               {canEditPhotos && (
                                 <button onClick={() => requestRemovePhoto(item)} className={`mt-2 w-full py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}><Icon name="trash" /> Remove</button>
                               )}
