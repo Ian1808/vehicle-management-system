@@ -265,7 +265,7 @@ export default function ManagerPanelBanksModule({ embedded = false }: { embedded
     ) : undefined
 
     return (
-        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}transition-colors duration-200 ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}transition-colors duration-200 bg-background text-foreground`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">

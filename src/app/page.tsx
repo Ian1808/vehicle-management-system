@@ -206,7 +206,7 @@ export default function MainDashboard() {
 
     if (state === 'loading') {
         return (
-            <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+            <div className={`min-h-screen flex items-center justify-center bg-background text-foreground`}>
                 <div className="text-center">
                     <div className="text-3xl mb-3"><Icon name="car" /></div>
                     <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Loading your dashboard…</p>
@@ -217,7 +217,7 @@ export default function MainDashboard() {
 
     if (state === 'denied') {
         return (
-            <div className={`min-h-screen flex items-center justify-center p-4 ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+            <div className={`min-h-screen flex items-center justify-center p-4 bg-background text-foreground`}>
                 <div className={`max-w-md w-full rounded-xl border p-8 text-center ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                     <div className="text-4xl mb-4"><Icon name="lock" /></div>
                     <h1 className="text-lg font-semibold mb-2">Access Restricted</h1>

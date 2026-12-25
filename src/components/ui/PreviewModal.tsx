@@ -28,6 +28,18 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
         setZoomIdx(0)
     }, [preview?.index])
 
+    // Arrow keys move between photos and Escape closes, as in any photo viewer.
+    useEffect(() => {
+        if (!preview) return
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') onClose()
+            if (event.key === 'ArrowLeft' && preview.index > 0) onNavigate(preview.index - 1)
+            if (event.key === 'ArrowRight' && preview.index < preview.items.length - 1) onNavigate(preview.index + 1)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [preview, onClose, onNavigate])
+
     if (!preview) return null
 
     const item = preview.items[preview.index]
@@ -39,10 +51,10 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
     const src = fileSrc(item.url)
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`border rounded-xl shadow-xl max-w-3xl w-full p-6 flex flex-col max-h-[90vh] ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'
+        <div className="fixed inset-0 bg-zinc-950/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50">
+            <div className={`border rounded-xl shadow-xl max-w-5xl w-full p-3 sm:p-5 flex flex-col max-h-[96vh] ${isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-100' : 'bg-white border-zinc-200 text-zinc-900'
                 }`}>
-                <div className={`flex justify-between items-center gap-3 pb-4 border-b ${isDark ? 'border-zinc-800 text-white' : 'border-zinc-200 text-zinc-900'}`}>
+                <div className={`flex justify-between items-center gap-3 pb-3 border-b ${isDark ? 'border-zinc-800 text-white' : 'border-zinc-200 text-zinc-900'}`}>
                     <div className="flex items-center gap-3 min-w-0">
                         <h3 className="text-base font-semibold truncate">{item.title}</h3>
                         {count > 1 && (
@@ -60,30 +72,31 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
                     </button>
                 </div>
 
-                <div className={`py-4 flex-1 overflow-auto flex items-center justify-center rounded-xl my-4 border p-2 relative ${isDark ? 'bg-zinc-950 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'
+                <div className={`flex-1 overflow-auto flex items-center justify-center rounded-xl my-3 border p-2 relative ${isDark ? 'bg-zinc-950 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'
                     }`}>
                     {canPrev && (
                         <button
                             onClick={() => onNavigate(preview.index - 1)}
                             title="Previous"
-                            className={`absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center text-xl font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800/95 hover:bg-zinc-700 text-white' : 'bg-white/95 hover:bg-zinc-100 text-zinc-800'
+                            aria-label="Previous photo"
+                            className={`absolute left-3 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full flex items-center justify-center text-xl font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800/95 hover:bg-zinc-700 text-white' : 'bg-white/95 hover:bg-zinc-100 text-zinc-800'
                                 }`}
                         >
                             ‹
                         </button>
                     )}
                     {isPdf ? (
-                        <iframe src={src} className="w-full h-[60vh] rounded-lg border-0" title={item.title} />
+                        <iframe src={src} className="w-full h-[68vh] rounded-lg border-0" title={item.title} />
                     ) : zoom === 1 ? (
                         <img
                             src={src}
                             alt={item.title}
                             onClick={() => setZoomIdx(1)}
                             title="Click to zoom in"
-                            className="max-h-[60vh] max-w-full w-auto object-contain rounded-lg cursor-zoom-in"
+                            className="max-h-[68vh] max-w-full w-auto object-contain rounded-lg cursor-zoom-in"
                         />
                     ) : (
-                        <div className="w-full h-[60vh] overflow-auto rounded-lg bg-zinc-950/50">
+                        <div className="w-full h-[68vh] overflow-auto rounded-lg bg-zinc-950/50">
                             <img
                                 src={src}
                                 alt={item.title}
@@ -98,7 +111,8 @@ export default function PreviewModal({ preview, onClose, onDownload, onNavigate,
                         <button
                             onClick={() => onNavigate(preview.index + 1)}
                             title="Next"
-                            className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center text-xl font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800/95 hover:bg-zinc-700 text-white' : 'bg-white/95 hover:bg-zinc-100 text-zinc-800'
+                            aria-label="Next photo"
+                            className={`absolute right-3 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full flex items-center justify-center text-xl font-semibold transition-colors cursor-pointer ${isDark ? 'bg-zinc-800/95 hover:bg-zinc-700 text-white' : 'bg-white/95 hover:bg-zinc-100 text-zinc-800'
                                 }`}
                         >
                             ›

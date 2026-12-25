@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canViewFile, fileSrc, pathMatchesVehicle, storedFilePath, type FileViewer } from './fileAccess'
+import { canViewFile, fileSrc, pathMatchesVehicle, photoWidth, storedFilePath, type FileViewer } from './fileAccess'
 
 const viewer = (role: string, extra: Partial<FileViewer> = {}): FileViewer => ({
     role,
@@ -17,6 +17,11 @@ describe('stored file addresses', () => {
     it('routes stored files through the permission check', () => {
         expect(fileSrc(stored)).toBe(`/api/files?file=${encodeURIComponent(stored)}`)
         expect(storedFilePath(stored)).toBe('v1/docs/grant a.pdf')
+    })
+    it('asks for a small copy only in a listed width', () => {
+        expect(fileSrc(stored, 320)).toBe(`/api/files?file=${encodeURIComponent(stored)}&w=320`)
+        expect(photoWidth('320')).toBe(320)
+        for (const bad of [null, '', '321', '99999', '320px']) expect(photoWidth(bad)).toBeNull()
     })
     it('leaves any other address alone', () => {
         expect(fileSrc('blob:http://localhost/1')).toBe('blob:http://localhost/1')

@@ -5,6 +5,8 @@ import { createClient } from '@/utils/supabase/client'
 import { useTheme } from '@/lib/theme'
 import Link from 'next/link'
 import Icon from '@/components/ui/Icon'
+import { stageColor } from '@/lib/stageColors'
+import { STATUS_ORDER } from '@/lib/vehicleFilters'
 import { PUBLIC_SIGNUP_ENABLED } from '@/lib/features'
 
 type Toast = {
@@ -89,16 +91,16 @@ export default function LoginPage() {
         window.location.href = '/'
     }
 
-    const bgClass = isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-white text-zinc-900'
+    const bgClass = isDark ? 'bg-zinc-950 text-zinc-100' : 'bg-background text-zinc-900'
     const cardClass = isDark ? 'text-zinc-100' : 'text-zinc-900'
     const inputClass = isDark ? 'bg-zinc-900 border-zinc-600 text-white placeholder-zinc-400' : 'bg-white border-zinc-400 text-zinc-900 placeholder-zinc-500'
     const labelClass = isDark ? 'text-zinc-400' : 'text-zinc-600'
 
     return (
-        <main className={`min-h-screen flex items-center justify-center p-4 relative transition-colors duration-200 ${bgClass}`}>
+        <main className={`relative flex min-h-screen flex-col lg:flex-row ${bgClass}`}>
             <button
                 onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                className={`absolute top-6 right-6 p-2.5 rounded-lg text-[13px] font-semibold border cursor-pointer ${isDark ? 'border-zinc-700 bg-zinc-800 text-zinc-300' : 'border-zinc-200 bg-white text-zinc-700'}`}
+                className={`absolute right-4 top-4 min-h-11 cursor-pointer rounded-lg border px-3.5 text-[13px] font-semibold sm:right-6 sm:top-6 ${isDark ? 'border-white/25 text-white lg:border-zinc-700' : 'border-white/25 text-white lg:border-zinc-300 lg:text-zinc-700'}`}
             >
                 {isDark ? 'Day Mode' : 'Night Mode'}
             </button>
@@ -119,14 +121,23 @@ export default function LoginPage() {
                 </div>
             )}
 
-            <div className={`max-w-sm w-full ${cardClass}`}>
-                <div className="mb-8">
-                    <span className="mb-6 grid h-12 w-12 place-items-center rounded-xl bg-brand-600 text-white">
-                        <Icon name="car" className="h-7 w-7" />
-                    </span>
-                    <h1 className="text-3xl font-semibold tracking-tight">Vehicle Management System</h1>
-                    <p className={`text-[15px] mt-1.5 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>Sign in with your staff account</p>
+            <div className="flex flex-col justify-between gap-10 bg-brand-950 px-6 pb-8 pt-5 text-white lg:w-[46%] lg:p-12">
+                <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-brand-600">
+                    <Icon name="car" className="h-7 w-7" />
+                </span>
+                <div>
+                    <h1 className="max-w-md text-3xl font-semibold leading-tight tracking-tight lg:text-5xl">Vehicle Management System</h1>
+                    <div aria-hidden="true" className="mt-6 flex max-w-md gap-1.5 lg:mt-10">
+                        {STATUS_ORDER.map((status) => (
+                            <span key={status} className={`h-2 flex-1 rounded-full ${stageColor(status).solid}`} />
+                        ))}
+                    </div>
                 </div>
+            </div>
+
+            <div className="flex flex-1 items-start justify-center px-6 py-8 lg:items-center">
+            <div className={`max-w-sm w-full ${cardClass}`}>
+                <h2 className="mb-6 text-xl font-semibold">Sign in with your staff account</h2>
 
                 <form onSubmit={handleLogin} className="space-y-4">
                     <div>
@@ -174,6 +185,7 @@ export default function LoginPage() {
                         </Link>
                     </div>
                 )}
+            </div>
             </div>
         </main>
     )

@@ -1,3 +1,4 @@
+import { stageColor } from '@/lib/stageColors'
 import { STATUS_ORDER, statusChipLabel } from '@/lib/vehicleFilters'
 
 function stageIndex(status: string | null | undefined): number {
@@ -7,14 +8,15 @@ function stageIndex(status: string | null | undefined): number {
 /** Small stage name + six-step bar, for lists. */
 export function StageProgress({ status }: { status: string }) {
     const current = stageIndex(status)
+    const color = stageColor(status)
     return (
         <span className="block w-full max-w-36">
-            <span className="block text-sm font-medium">{statusChipLabel(status)}</span>
+            <span className={`inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold ${color.soft}`}>{statusChipLabel(status)}</span>
             <span aria-hidden="true" className="mt-1.5 flex gap-[3px]">
                 {STATUS_ORDER.map((key, i) => (
                     <span
                         key={key}
-                        className={`h-[5px] flex-1 rounded-full ${i <= current ? 'bg-brand-600 dark:bg-brand-400' : 'bg-zinc-200 dark:bg-zinc-700'}`}
+                        className={`h-[5px] flex-1 rounded-full ${i <= current ? color.solid : 'bg-zinc-900/10 dark:bg-white/15'}`}
                     />
                 ))}
             </span>
@@ -25,13 +27,14 @@ export function StageProgress({ status }: { status: string }) {
 /** Full-width named steps, for the top of a vehicle page. */
 export function StageStepper({ status }: { status: string }) {
     const current = stageIndex(status)
+    const color = stageColor(status)
     return (
         <>
             <div className="sm:hidden">
                 <div className="flex items-baseline justify-between text-sm">
                     <span className="font-semibold">{statusChipLabel(status)}</span>
                     {current >= 0 && (
-                        <span className="text-zinc-500 dark:text-zinc-400">
+                        <span className="text-zinc-600 dark:text-zinc-400">
                             Stage {current + 1} of {STATUS_ORDER.length}
                         </span>
                     )}
@@ -40,7 +43,7 @@ export function StageStepper({ status }: { status: string }) {
                     {STATUS_ORDER.map((key, i) => (
                         <span
                             key={key}
-                            className={`h-1.5 flex-1 rounded-full ${i <= current ? 'bg-brand-600 dark:bg-brand-400' : 'bg-zinc-200 dark:bg-zinc-700'}`}
+                            className={`h-2 flex-1 rounded-full ${i <= current ? color.solid : 'bg-zinc-900/10 dark:bg-white/15'}`}
                         />
                     ))}
                 </div>
@@ -50,7 +53,7 @@ export function StageStepper({ status }: { status: string }) {
                     <li key={key} aria-current={i === current ? 'step' : undefined} className="flex-1">
                         <span
                             aria-hidden="true"
-                            className={`block h-1.5 rounded-full ${i <= current ? 'bg-brand-600 dark:bg-brand-400' : 'bg-zinc-200 dark:bg-zinc-700'}`}
+                            className={`block h-2 rounded-full ${i <= current ? color.solid : 'bg-zinc-900/10 dark:bg-white/15'}`}
                         />
                         <span
                             className={`mt-2 block text-sm ${
@@ -58,7 +61,7 @@ export function StageStepper({ status }: { status: string }) {
                                     ? 'font-semibold'
                                     : i < current
                                       ? 'font-medium'
-                                      : 'text-zinc-500 dark:text-zinc-400'
+                                      : 'text-zinc-600 dark:text-zinc-400'
                             }`}
                         >
                             {statusChipLabel(key)}
@@ -67,5 +70,17 @@ export function StageStepper({ status }: { status: string }) {
                 ))}
             </ol>
         </>
+    )
+}
+
+/** Header of a vehicle page: identity on top, stage steps below, tinted with the stage's colour. */
+export function StagePanel({ status, children }: { status: string; children: React.ReactNode }) {
+    return (
+        <section className={`rounded-2xl border p-4 sm:p-6 ${stageColor(status).panel}`}>
+            {children}
+            <div className="mt-5 sm:mt-6">
+                <StageStepper status={status} />
+            </div>
+        </section>
     )
 }

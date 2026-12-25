@@ -26,12 +26,22 @@ export function storedFilePath(url: string): string | null {
     }
 }
 
+/** Widths a photo can be asked for in. A fixed list, so nobody can request endless variants. */
+export const PHOTO_WIDTHS = [320, 1200] as const
+export type PhotoWidth = (typeof PHOTO_WIDTHS)[number]
+
+/** The requested width, or null to serve the original file. */
+export function photoWidth(value: string | null): PhotoWidth | null {
+    return PHOTO_WIDTHS.find((width) => String(width) === value) ?? null
+}
+
 /**
- * Address to show a stored file from. vehicle_media.file_url keeps its original
+ * Address to show a stored file from. Pass a width to get a smaller copy of a photo. vehicle_media.file_url keeps its original
  * form: it identifies the file here, and the delete code reads the path from it.
  */
-export function fileSrc(url: string): string {
-    return storedFilePath(url) ? `/api/files?file=${encodeURIComponent(url)}` : url
+export function fileSrc(url: string, width?: PhotoWidth): string {
+    if (!storedFilePath(url)) return url
+    return `/api/files?file=${encodeURIComponent(url)}${width ? `&w=${width}` : ''}`
 }
 
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i

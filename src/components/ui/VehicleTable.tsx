@@ -1,7 +1,10 @@
 "use client"
 
+import Icon from '@/components/ui/Icon'
 import Plate from '@/components/ui/Plate'
 import { StageProgress } from '@/components/ui/StageProgress'
+import { fileSrc } from '@/lib/fileAccess'
+import { useCoverPhotos } from '@/lib/useCoverPhotos'
 
 export type VehicleRow = {
     id: string
@@ -33,6 +36,19 @@ function money(value: number | null | undefined): string {
     return `RM ${Number(value || 0).toLocaleString()}`
 }
 
+function CoverPhoto({ url, className }: { url?: string; className: string }) {
+    return (
+        <span className={`grid shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-100 text-brand-400 dark:bg-zinc-800 dark:text-zinc-500 ${className}`}>
+            {url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={fileSrc(url, 320)} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : (
+                <Icon name="car" className="h-7 w-7" />
+            )}
+        </span>
+    )
+}
+
 /** The vehicle list for every role: a table from tablet width up, tappable cards on phones. */
 export default function VehicleTable<T extends VehicleRow>({
     vehicles,
@@ -41,13 +57,14 @@ export default function VehicleTable<T extends VehicleRow>({
     showFinance = true,
     actions,
 }: VehicleTableProps<T>) {
+    const covers = useCoverPhotos(vehicles.map((v) => v.id))
     return (
         <>
-            <div className="hidden overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-700 md:block">
+            <div className="hidden overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900 md:block">
                 <table className="w-full border-collapse">
-                    <thead className="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800/60">
+                    <thead className="border-b border-zinc-200 bg-brand-50 dark:border-zinc-700 dark:bg-zinc-800/60">
                         <tr>
-                            <th scope="col" className={HEAD}>Plate</th>
+                            <th scope="col" className={HEAD}><span className="sr-only">Photo</span></th>
                             <th scope="col" className={HEAD}>Vehicle</th>
                             <th scope="col" className={HEAD}>Stage</th>
                             {showCompany && <th scope="col" className={HEAD}>Company</th>}
@@ -61,8 +78,11 @@ export default function VehicleTable<T extends VehicleRow>({
                             <tr
                                 key={v.id}
                                 onClick={() => onOpen(v)}
-                                className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                                className="cursor-pointer transition-colors hover:bg-brand-50/60 dark:hover:bg-zinc-800/50"
                             >
+                                <td className="w-32 py-2.5 pl-3 pr-1">
+                                    <CoverPhoto url={covers[v.id]} className="h-20 w-28" />
+                                </td>
                                 <th scope="row" className={`${CELL} text-left`}>
                                     <button
                                         type="button"
@@ -72,10 +92,10 @@ export default function VehicleTable<T extends VehicleRow>({
                                         }}
                                         className="cursor-pointer rounded-[5px]"
                                     >
-                                        <Plate value={v.plate_number} />
+                                        <Plate value={v.plate_number} size="md" />
                                     </button>
+                                    <span className="mt-2 block font-medium">{v.make_model_year || '—'}</span>
                                 </th>
-                                <td className={`${CELL} font-medium`}>{v.make_model_year || '—'}</td>
                                 <td className={CELL}>
                                     <div className="w-36">
                                         <StageProgress status={v.status} />
@@ -104,28 +124,27 @@ export default function VehicleTable<T extends VehicleRow>({
                 </table>
             </div>
 
-            <ul className="divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800 md:hidden">
+            <ul className="grid gap-3 md:hidden">
                 {vehicles.map((v) => (
-                    <li key={v.id} className="flex items-center gap-2">
+                    <li key={v.id} className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-900">
                         <button
                             type="button"
                             onClick={() => onOpen(v)}
-                            className="grid min-w-0 flex-1 cursor-pointer gap-2.5 py-4 text-left"
+                            className="flex min-w-0 flex-1 cursor-pointer gap-3.5 py-3 text-left"
                         >
-                            <span className="flex items-center justify-between gap-3">
-                                <Plate value={v.plate_number} size="md" />
-                                {showFinance && (
-                                    <span className="text-[15px] font-medium tabular-nums">{money(v.intake_cost)}</span>
-                                )}
-                            </span>
-                            <span className="text-[15px] font-medium">{v.make_model_year || '—'}</span>
-                            <span className="flex items-end justify-between gap-4">
-                                <StageProgress status={v.status} />
+                            <CoverPhoto url={covers[v.id]} className="h-28 w-28" />
+                            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                <span className="flex items-center justify-between gap-2">
+                                    <Plate value={v.plate_number} size="md" />
+                                    {showFinance && <span className="text-sm font-medium tabular-nums">{money(v.intake_cost)}</span>}
+                                </span>
+                                <span className="text-[15px] font-medium leading-snug">{v.make_model_year || '—'}</span>
                                 {(showCompany || showFinance) && (
-                                    <span className={`min-w-0 truncate ${SUB}`}>
+                                    <span className={`truncate ${SUB}`}>
                                         {showCompany ? v.companies?.name || 'None' : v.insurance_panel || 'No panel'}
                                     </span>
                                 )}
+                                <StageProgress status={v.status} />
                             </span>
                         </button>
                         {actions && <div className="flex flex-col gap-1.5">{actions(v)}</div>}

@@ -10,7 +10,6 @@ import Toast from '@/components/ui/Toast'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PreviewModal from '@/components/ui/PreviewModal'
 import Card from '@/components/ui/Card'
-import StatusBadge from '@/components/ui/StatusBadge'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
 import { filterVehicles } from '@/lib/vehicleSearch'
@@ -30,12 +29,13 @@ import { getPhotoStageRules } from '@/lib/photoStages'
 import { PHOTO_CATEGORIES } from '@/lib/photoCategories'
 import { ROLE_OPTIONS } from '@/lib/roles'
 import { isReleased, vehicleSaveError } from '@/lib/vehicleRules'
+import VehicleGallery from '@/components/ui/VehicleGallery'
 import CountBars from '@/components/ui/CountBars'
 import Icon from '@/components/ui/Icon'
 import { ShellNav } from '@/components/ui/AppShell'
 import VehicleTable from '@/components/ui/VehicleTable'
 import Plate from '@/components/ui/Plate'
-import { StageStepper } from '@/components/ui/StageProgress'
+import { StagePanel } from '@/components/ui/StageProgress'
 
 type Vehicle = {
     id: string
@@ -1068,7 +1068,7 @@ export default function AdminModule() {
     }
 
     return (
-        <div className={`min-h-screen relative selection:bg-brand-500 selection:text-white ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+        <div className={`min-h-screen relative selection:bg-brand-500 selection:text-white bg-background text-foreground`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             {confirmModal && (
@@ -1256,7 +1256,7 @@ export default function AdminModule() {
                         <button
                             type="button"
                             onClick={() => setCustomizeOpen(true)}
-                            className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800/60"
+                            className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm text-brand-200 hover:bg-white/10 hover:text-white"
                         >
                             <Icon name="settings" className="h-[18px] w-[18px]" />
                             Customize menu
@@ -1272,7 +1272,7 @@ export default function AdminModule() {
                             subtitle="All companies, staff and vehicles."
                         />
 
-                        <dl className="mb-10 grid grid-cols-2 gap-x-8 border-y border-zinc-200 dark:border-zinc-800 lg:grid-cols-4">
+                        <dl className="mb-6 grid grid-cols-2 gap-x-8 rounded-2xl bg-brand-600 px-5 py-2 text-white dark:bg-brand-800 sm:px-7 sm:py-3 lg:grid-cols-4">
                             {[
                                 { label: 'All vehicles', value: fleetStats.total },
                                 { label: 'In repair', value: fleetStats.in_repair },
@@ -1280,7 +1280,7 @@ export default function AdminModule() {
                                 { label: 'Completed', value: fleetStats.completed },
                             ].map((stat) => (
                                 <div key={stat.label} className="py-4">
-                                    <dt className="text-sm text-zinc-600 dark:text-zinc-400">{stat.label}</dt>
+                                    <dt className="text-sm text-brand-100">{stat.label}</dt>
                                     <dd className="text-[28px] font-semibold tabular-nums tracking-tight">{stat.value}</dd>
                                 </div>
                             ))}
@@ -1439,15 +1439,14 @@ export default function AdminModule() {
                             <Icon name="back" /> All vehicles
                         </button>
 
-                        <Card isDark={isDark} className="p-5 sm:p-8 mb-8">
+                        <div className="mb-8">
+                        <StagePanel status={stagedStatus || selectedVehicle.status}>
                             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                                 <div>
                                     <div className="flex flex-wrap items-center gap-3">
                                         <h2><Plate value={stagedVehicle?.plate_number || selectedVehicle.plate_number} size="lg" /></h2>
-                                        <StatusBadge status={stagedStatus || selectedVehicle.status} />
                                     </div>
-                                    <p className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mt-1">{(stagedVehicle?.make_model_year || selectedVehicle.make_model_year)} • VIN: {stagedVehicle?.chassis_number || selectedVehicle.chassis_number}</p>
-                                    <p className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mt-1">Insurance: {(stagedVehicle?.insurance_panel ?? selectedVehicle.insurance_panel) || 'None'} • Bank: {(stagedVehicle?.bank_name ?? selectedVehicle.bank_name) || 'None'}</p>
+                                    <p className="mt-3 text-lg font-semibold leading-snug">{stagedVehicle?.make_model_year || selectedVehicle.make_model_year}</p>
                                     {isReleased(selectedVehicle.status) && (
                                         <p className={`text-xs font-semibold mt-2 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
                                             <Icon name="lock" /> Road Ready — view only. To make a correction, press Edit Details and change the status first.
@@ -1492,7 +1491,7 @@ export default function AdminModule() {
                                             <Icon name="edit" /> Edit Vehicle
                                         </button>
                                     )}
-                                    <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+                                    <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                                         <span className="text-[13px] font-semibold text-brand-700 dark:text-brand-400">Admin Override Status:</span>
                                         <select
                                             value={stagedStatus || selectedVehicle.status}
@@ -1515,10 +1514,34 @@ export default function AdminModule() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-6">
-                                <StageStepper status={stagedStatus || selectedVehicle.status} />
-                            </div>
-                        </Card>
+                        </StagePanel>
+                        </div>
+
+                        <div className="mb-8 grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                            <VehicleGallery
+                                key={selectedVehicle.id}
+                                media={mediaItems}
+                                status={selectedVehicle.status}
+                                plate={selectedVehicle.plate_number}
+                                onOpen={(items, index) => setPreviewMedia({ items, index })}
+                            />
+                            <dl className="rounded-xl border border-zinc-200 bg-white px-4 py-1 dark:border-zinc-800 dark:bg-zinc-900 sm:px-5">
+                                {[
+                                    { label: 'Intake cost', value: `RM ${Number(selectedVehicle.intake_cost || 0).toLocaleString()}` },
+                                    { label: 'Market value', value: `RM ${Number(selectedVehicle.market_value || 0).toLocaleString()}` },
+                                    { label: 'Repair cost', value: `RM ${Number(selectedVehicle.repair_cost || 0).toLocaleString()}` },
+                                    { label: 'Insurance panel', value: selectedVehicle.insurance_panel || 'None assigned' },
+                                    { label: 'Bank', value: selectedVehicle.bank_name || 'None assigned' },
+                                    { label: 'Company', value: selectedVehicle.companies?.name || 'None' },
+                                    { label: 'Chassis number (VIN)', value: selectedVehicle.chassis_number },
+                                ].map((fact) => (
+                                    <div key={fact.label} className="flex min-h-14 items-center justify-between gap-3 border-b border-zinc-200 py-2 last:border-0 dark:border-zinc-800">
+                                        <dt className="text-[15px] text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
+                                        <dd className="break-all text-right text-[15px] font-semibold tabular-nums">{fact.value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
 
                         <div className="space-y-8">
                             <div className={`rounded-xl border p-6 sm:p-8 ${isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
@@ -1593,7 +1616,7 @@ export default function AdminModule() {
                                 />
                             </div>
 
-                            {adminShowBefore && (
+                            {canEditDetails && adminShowBefore && (
                                 <VehicleAuditGrid
                                     isDark={isDark}
                                     title={`Technician "Before" Photos (${mediaItems.filter(m => m.media_type === 'photo_before').length}/8 Captured)`}
@@ -1606,7 +1629,7 @@ export default function AdminModule() {
                                 />
                             )}
 
-                            {adminShowAfter && (
+                            {canEditDetails && adminShowAfter && (
                                 <VehicleAuditGrid
                                     isDark={isDark}
                                     title={`Technician "After" Photos (${mediaItems.filter(m => m.media_type === 'photo_after').length}/8 Captured)`}
@@ -1619,7 +1642,7 @@ export default function AdminModule() {
                                 />
                             )}
 
-                            {adminShowAdditional && (
+                            {canEditDetails && adminShowAdditional && (
                                 <AdditionalPhotosGrid
                                     isDark={isDark}
                                     mediaItems={mediaItems}

@@ -11,6 +11,7 @@ import VehicleTable from '@/components/ui/VehicleTable'
 import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import CountBars from '@/components/ui/CountBars'
+import { stageColor } from '@/lib/stageColors'
 import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
 import CompanyNameModal from '@/components/ui/CompanyNameModal'
 import { errorMessage } from '@/lib/errors'
@@ -261,7 +262,7 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
     if (view === 'staff') return <ManagerStaffModule />
 
     return (
-        <div className={`min-h-screen transition-colors duration-200 ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+        <div className={`min-h-screen transition-colors duration-200 bg-background text-foreground`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
@@ -301,28 +302,28 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
                         onExit={() => setDetailVehicleId(null)}
                     />
                 ) : view === 'dashboard' ? (
-                    <div className="space-y-9">
-                        <section>
-                            <h3 className="text-sm text-zinc-600 dark:text-zinc-400">Projected net profit</h3>
-                            <p className={`mt-1 text-4xl font-semibold tracking-tight tabular-nums ${profit < 0 ? 'text-rose-700 dark:text-rose-400' : ''}`}>
+                    <div className="space-y-5">
+                        <section className="rounded-2xl bg-brand-600 px-5 pt-5 pb-2 text-white sm:px-7 sm:pt-7 sm:pb-3 dark:bg-brand-800">
+                            <h3 className="text-sm text-brand-100">Projected net profit</h3>
+                            <p className={`mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl`}>
                                 RM {profit.toLocaleString()}
                             </p>
-                            <dl className="mt-5 grid border-y border-zinc-200 dark:border-zinc-800 sm:grid-cols-3 sm:gap-8">
+                            <dl className="mt-5 grid border-t border-white/25 sm:grid-cols-3 sm:gap-8">
                                 {[
                                     { label: 'Market value', value: market },
                                     { label: 'Intake cost', value: intake },
                                     { label: 'Repair cost', value: repair },
                                 ].map((s) => (
-                                    <div key={s.label} className="flex items-baseline justify-between gap-4 border-b border-zinc-200 py-3 last:border-0 dark:border-zinc-800 sm:block sm:border-0 sm:py-4">
-                                        <dt className="text-sm text-zinc-600 dark:text-zinc-400">{s.label}</dt>
+                                    <div key={s.label} className="flex items-baseline justify-between gap-4 border-b border-white/25 py-3 last:border-0 sm:block sm:border-0 sm:py-4">
+                                        <dt className="text-sm text-brand-100">{s.label}</dt>
                                         <dd className="text-xl font-semibold tabular-nums">RM {s.value.toLocaleString()}</dd>
                                     </div>
                                 ))}
                             </dl>
                         </section>
 
-                        <section>
-                            <div className="mb-3 flex items-baseline justify-between gap-4">
+                        <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
+                            <div className="mb-5 flex items-baseline justify-between gap-4">
                                 <h3 className="text-lg font-semibold">{vehicles.length} vehicle{vehicles.length === 1 ? '' : 's'} by stage</h3>
                                 <button onClick={() => onNavigate('vehicles')} className="cursor-pointer text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-300">
                                     See all vehicles
@@ -332,12 +333,13 @@ export default function ManagerDashboardModule({ view, onNavigate }: ManagerDash
                                 rows={STATUS_ORDER.map((key) => ({
                                     label: STATUS_LABELS[key],
                                     value: vehicles.filter(v => v.status === key).length,
+                                    color: stageColor(key).solid,
                                 }))}
                             />
                         </section>
 
-                        <section>
-                            <div className="mb-3 flex items-baseline justify-between gap-4">
+                        <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
+                            <div className="mb-5 flex items-baseline justify-between gap-4">
                                 <h3 className="text-lg font-semibold">{staff.length} staff</h3>
                                 <button onClick={() => onNavigate('staff')} className="cursor-pointer text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-300">
                                     Manage staff

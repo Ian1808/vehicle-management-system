@@ -15,7 +15,7 @@ import PreviewModal from '@/components/ui/PreviewModal'
 import PhotoThumb from '@/components/ui/PhotoThumb'
 import Card from '@/components/ui/Card'
 import Plate from '@/components/ui/Plate'
-import { StageStepper } from '@/components/ui/StageProgress'
+import { StagePanel } from '@/components/ui/StageProgress'
 import VehicleTable from '@/components/ui/VehicleTable'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
@@ -612,7 +612,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
     }
 
-    const bgClass = isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'
+    const bgClass = 'bg-background text-foreground'
     const innerCard = isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
 
     return (
@@ -805,6 +805,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                             <Icon name="back" /> My jobs
                         </button>
 
+                        <StagePanel status={selectedVehicle.status}>
                         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                             <h2><Plate value={selectedVehicle.plate_number} size="lg" /></h2>
                             <div className="min-w-0">
@@ -812,9 +813,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                 <p className="break-all text-sm text-zinc-600 dark:text-zinc-400">VIN {selectedVehicle.chassis_number}</p>
                             </div>
                         </div>
-                        <div className="mt-5">
-                            <StageStepper status={selectedVehicle.status} />
-                        </div>
+                        </StagePanel>
 
                         <div>
                             {/* Photo evidence — tabbed: Before / After / Additional, one group at a time */}
@@ -849,7 +848,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                                     )}
 
                                     {(activePhotoGroup === 'before' || activePhotoGroup === 'after') && (
-                                        <ul className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
+                                        <ul className="grid grid-cols-1 gap-x-12 rounded-xl border border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-900 sm:px-5 lg:grid-cols-2">
                                             {PHOTO_CATEGORIES.map((cat) => {
                                                 const mediaType = activePhotoGroup === 'before' ? 'photo_before' : 'photo_after'
                                                 const item = mediaItems.find(m => m.media_type === mediaType && m.category === cat.key)
@@ -955,7 +954,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
                         {/* The one thing to do next, always within thumb reach on a phone */}
                         {nextAction && (
-                            <div className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-zinc-200 bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 sm:-mx-6 sm:px-6">
+                            <div className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-zinc-200 bg-white px-4 pt-3 dark:bg-zinc-900 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 sm:-mx-6 sm:px-6">
                                 {nextAngle ? (
                                     <div className="flex flex-col gap-1 sm:flex-row sm:gap-3">
                                         <label

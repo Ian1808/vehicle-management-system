@@ -27,17 +27,18 @@ export default function PhotoEvidenceCell({ label, phase, isCaptured, photoUrl, 
     const spoken = `${label} (${phase} repair)`
 
     return (
-        <li className="flex min-h-[72px] items-center gap-3 border-b border-zinc-200 py-2 dark:border-zinc-800">
-            <div className="w-20 shrink-0">
+        <li className="flex items-center gap-3.5 border-b border-zinc-200 py-3 last:border-0 dark:border-zinc-800">
+            <div className="w-32 shrink-0">
                 {isCaptured && photoUrl ? (
-                    <PhotoThumb url={photoUrl} alt={`${spoken} photo`} onClick={onView} className="h-14" />
+                    <PhotoThumb url={photoUrl} alt={`${spoken} photo`} onClick={onView} className="h-24" />
                 ) : (
-                    <div className="grid h-14 place-items-center rounded-lg border border-dashed border-zinc-400 text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
+                    <div className="grid h-24 place-items-center rounded-lg border border-dashed border-zinc-400 text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">
                         <Icon name="camera" className="h-5 w-5" />
                     </div>
                 )}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
                 <p className={`text-base leading-snug ${isCaptured ? 'font-medium' : 'font-semibold'}`}>{label}</p>
                 {isCaptured ? (
                     <p className="text-sm text-emerald-700 dark:text-emerald-400"><Icon name="check" /> Taken</p>
@@ -46,7 +47,7 @@ export default function PhotoEvidenceCell({ label, phase, isCaptured, photoUrl, 
                 )}
             </div>
             {!readonly && (
-                <div className="flex shrink-0 items-center">
+                <div className="flex shrink-0 flex-row-reverse items-center justify-end sm:flex-row">
                     <label className={ICON_BUTTON} title={isCaptured ? 'Replace with a file' : 'Upload a file'}>
                         <Icon name="upload" className="h-5 w-5" />
                         <input id={inputId} type="file" accept="image/*" aria-label={`Upload ${spoken}`} className="sr-only" onChange={onFileChange} />
@@ -57,9 +58,9 @@ export default function PhotoEvidenceCell({ label, phase, isCaptured, photoUrl, 
                         </button>
                     )}
                     <label
-                        className={`ml-1 grid min-h-11 cursor-pointer place-items-center rounded-lg px-4 text-[15px] font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-500 ${
+                        className={`mr-1 grid min-h-11 sm:ml-1 sm:mr-0 cursor-pointer place-items-center rounded-lg px-4 text-[15px] font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-500 ${
                             isCaptured
-                                ? 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                                ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
                                 : 'bg-brand-100 text-brand-700 hover:bg-brand-200 dark:bg-brand-900 dark:text-brand-100 dark:hover:bg-brand-800'
                         }`}
                     >
@@ -76,6 +77,7 @@ export default function PhotoEvidenceCell({ label, phase, isCaptured, photoUrl, 
                     </label>
                 </div>
             )}
+            </div>
         </li>
     )
 }

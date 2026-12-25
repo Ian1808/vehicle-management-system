@@ -13,7 +13,7 @@ export default function PhotoThumb({ url, alt, onClick, className = 'h-24' }: Ph
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-            src={fileSrc(url)}
+            src={fileSrc(url, 320)}
             alt={alt}
             onClick={onClick}
             loading="lazy"

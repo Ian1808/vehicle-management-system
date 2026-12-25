@@ -223,7 +223,7 @@ export default function ManagerStaffModule({ embedded = false }: { embedded?: bo
 
 
     return (
-        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-16 '}relative selection:bg-brand-500 selection:text-white ${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+        <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-16 '}relative selection:bg-brand-500 selection:text-white bg-background text-foreground`}>
             {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
 
             {confirmModal && (

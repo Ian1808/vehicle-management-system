@@ -1,6 +1,7 @@
 "use client"
 
 import Icon from '@/components/ui/Icon'
+import { stageColor } from '@/lib/stageColors'
 import {
     activeFilterCount,
     DEFAULT_VEHICLE_FILTERS,
@@ -58,13 +59,21 @@ export default function VehicleToolbar({
                             onClick={() => onFiltersChange({ ...filters, status: tile.key })}
                             className={`min-w-28 flex-1 cursor-pointer whitespace-nowrap rounded-[10px] border px-3.5 py-2.5 text-left transition-colors ${
                                 on
-                                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                                    ? 'border-brand-600 bg-brand-600 text-white'
                                     : 'border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500'
                             }`}
                         >
-                            <span className="block text-[22px] font-semibold leading-tight">{tile.count}</span>
+                            <span className="flex items-center justify-between text-[22px] font-semibold leading-tight">
+                                {tile.count}
+                                {tile.key !== 'all' && (
+                                    <span
+                                        aria-hidden="true"
+                                        className={`h-2.5 w-2.5 rounded-full ${stageColor(tile.key).solid} ${on ? 'ring-2 ring-white' : ''}`}
+                                    />
+                                )}
+                            </span>
                             <span
-                                className={`text-[13px] ${on ? 'text-zinc-200 dark:text-zinc-700' : 'text-zinc-600 dark:text-zinc-400'}`}
+                                className={`text-[13px] ${on ? 'text-brand-100' : 'text-zinc-600 dark:text-zinc-400'}`}
                             >
                                 {tile.label}
                             </span>

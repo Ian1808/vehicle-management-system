@@ -13,10 +13,11 @@ import VehicleIntakeModal, { type OcrScanPayload } from '@/components/forms/Vehi
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import PreviewModal from '@/components/ui/PreviewModal'
 import PhotoThumb from '@/components/ui/PhotoThumb'
+import VehicleGallery from '@/components/ui/VehicleGallery'
 import ThirdPartyAssignmentPanel from '@/components/assignments/ThirdPartyAssignmentPanel'
 import Toast from '@/components/ui/Toast'
 import Plate from '@/components/ui/Plate'
-import { StageStepper } from '@/components/ui/StageProgress'
+import { StagePanel } from '@/components/ui/StageProgress'
 import VehicleTable from '@/components/ui/VehicleTable'
 import SectionHeading from '@/components/ui/SectionHeading'
 import EmptyState from '@/components/ui/EmptyState'
@@ -702,7 +703,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
   const activePhotoGroup = visiblePhotoGroups.some(g => g.key === photoGroup) ? photoGroup : (visiblePhotoGroups[0]?.key ?? 'before')
 
   return (
-    <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}${isDark ? 'bg-zinc-900 text-zinc-100' : 'bg-white text-zinc-900'}`}>
+    <div className={`min-h-screen ${embedded ? '' : 'pb-24 lg:pb-0 '}bg-background text-foreground`}>
       {toast && <Toast message={toast.message} type={toast.type} isDark={isDark} />}
       {confirmModal && (
         <ConfirmModal
@@ -803,7 +804,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
             </div>
 
             <div>
-              {/* Vehicle header */}
+              <StagePanel status={editing && stagedStatusChange ? stagedStatusChange : selectedVehicle.status}>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <h2><Plate value={selectedVehicle.plate_number} size="lg" /></h2>
                 <div className="min-w-0">
@@ -811,13 +812,10 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                   <p className="break-all text-sm text-zinc-600 dark:text-zinc-400">VIN {selectedVehicle.chassis_number}</p>
                 </div>
               </div>
-
-              <div className="mt-6">
-                <StageStepper status={editing && stagedStatusChange ? stagedStatusChange : selectedVehicle.status} />
-              </div>
+              </StagePanel>
 
               {/* Status-driven next step */}
-              <div className={`mt-5 rounded-xl border p-4 sm:p-5 ${isDark ? 'border-zinc-800 bg-zinc-900/70' : 'border-zinc-200 bg-zinc-50'}`}>
+              <div className={`mt-5 rounded-xl border p-4 sm:p-5 ${isDark ? 'border-zinc-800 bg-zinc-900' : 'border-zinc-200 bg-white'}`}>
                 <p className="mb-0.5 text-sm font-semibold">Next step</p>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-[15px] text-zinc-700 dark:text-zinc-300">
@@ -862,9 +860,9 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 </div>
               </div>
 
-              {/* Vehicle status override — manager/admin only, staged until Save */}
-              {restrictedRole && !released && (
-                <div className={`mt-5 rounded-xl border p-4 ${isDark ? 'bg-zinc-900/70 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+              {/* Vehicle status override — manager/admin only, shown while editing, staged until Save */}
+              {restrictedRole && !released && editing && (
+                <div className={`mt-5 rounded-xl border p-4 ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400"><Icon name="refresh" /> Vehicle Status Override</p>
                     {editing && stagedStatusChange && stagedStatusChange !== selectedVehicle.status && (
@@ -921,14 +919,22 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
 
               {/* --- Overview tab --- */}
               {detailTab === 'overview' && (
-                <div className="pt-6">
-                  <dl className="grid gap-x-12 lg:grid-cols-2">
+                <div className="pt-5">
+                  <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                    <VehicleGallery
+                      key={selectedVehicle.id}
+                      media={mediaItems}
+                      status={selectedVehicle.status}
+                      plate={selectedVehicle.plate_number}
+                      onOpen={(items, index) => setPreviewMedia({ items, index })}
+                    />
+                  <dl className="rounded-xl border border-zinc-200 bg-white px-4 py-1 dark:border-zinc-800 dark:bg-zinc-900 sm:px-5">
                     {([
                       { field: 'intake_cost' as const, label: 'Intake cost', editLabel: 'Intake Cost', canEdit: canEditCore },
                       { field: 'market_value' as const, label: 'Market value', editLabel: 'Market Value', canEdit: canEditCore },
                       { field: 'repair_cost' as const, label: 'Repair cost', editLabel: 'Repair Cost', canEdit: canEditCore && archivedStatus },
                     ]).map((cost) => (
-                      <div key={cost.field} className="flex min-h-14 items-center gap-3 border-b border-zinc-200 py-2 dark:border-zinc-800">
+                      <div key={cost.field} className="flex min-h-14 items-center gap-3 border-b border-zinc-200 py-2 last:border-0 dark:border-zinc-800">
                         <dt className="text-[15px] text-zinc-600 dark:text-zinc-400">{cost.label}</dt>
                         <dd className="ml-auto text-right text-lg font-semibold tabular-nums">
                           RM {Number((stagedCosts[cost.field] ?? selectedVehicle[cost.field]) || 0).toLocaleString()}
@@ -951,13 +957,16 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                     {[
                       { label: 'Insurance panel', value: selectedVehicle.insurance_panel },
                       { label: 'Bank', value: selectedVehicle.bank_name },
+                      { label: 'Chassis number (VIN)', value: selectedVehicle.chassis_number },
+                      { label: 'Documents', value: `${docCount} of 4 on file` },
                     ].map((fact) => (
-                      <div key={fact.label} className="flex min-h-14 items-center justify-between gap-3 border-b border-zinc-200 py-2 dark:border-zinc-800">
+                      <div key={fact.label} className="flex min-h-14 items-center justify-between gap-3 border-b border-zinc-200 py-2 last:border-0 dark:border-zinc-800">
                         <dt className="text-[15px] text-zinc-600 dark:text-zinc-400">{fact.label}</dt>
-                        <dd className="text-right text-[15px] font-semibold">{fact.value || 'None assigned'}</dd>
+                        <dd className="break-all text-right text-[15px] font-semibold">{fact.value || 'None assigned'}</dd>
                       </div>
                     ))}
                   </dl>
+                  </div>
                 </div>
               )}
 
@@ -1033,7 +1042,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                             return (
                               <div key={item.id} className={`border rounded-xl p-4 flex flex-col justify-between ${innerCard}`}>
                                 <p className={`text-[13px] font-semibold mb-3 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{cat?.label ?? item.category}</p>
-                                <PhotoThumb url={item.file_url} alt={`${selectedVehicle.plate_number} - ${cat?.label ?? item.category} (Before)`} onClick={() => openPhaseGallery('photo_before', item.file_url)} className="h-32 sm:h-40" />
+                                <PhotoThumb url={item.file_url} alt={`${selectedVehicle.plate_number} - ${cat?.label ?? item.category} (Before)`} onClick={() => openPhaseGallery('photo_before', item.file_url)} className="h-48" />
                                 {canEditPhotos && (
                                   <button onClick={() => requestRemovePhoto(item)} className={`mt-2 w-full py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}>{pendingPhotoRemovals.some(p => p.id === item.id) ? 'Staged to Remove' : 'Remove'}</button>
                                 )}
@@ -1056,7 +1065,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                             return (
                               <div key={item.id} className={`border rounded-xl p-4 flex flex-col justify-between ${innerCard}`}>
                                 <p className={`text-[13px] font-semibold mb-3 ${isDark ? 'text-white' : 'text-zinc-900'}`}>{cat?.label ?? item.category}</p>
-                                <PhotoThumb url={item.file_url} alt={`${selectedVehicle.plate_number} - ${cat?.label ?? item.category} (After)`} onClick={() => openPhaseGallery('photo_after', item.file_url)} className="h-32 sm:h-40" />
+                                <PhotoThumb url={item.file_url} alt={`${selectedVehicle.plate_number} - ${cat?.label ?? item.category} (After)`} onClick={() => openPhaseGallery('photo_after', item.file_url)} className="h-48" />
                                 {canEditPhotos && (
                                   <button onClick={() => requestRemovePhoto(item)} className={`mt-2 w-full py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${isDark ? 'bg-rose-950 hover:bg-rose-900 text-rose-300 border-rose-900' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'}`}>{pendingPhotoRemovals.some(p => p.id === item.id) ? 'Staged to Remove' : 'Remove'}</button>
                                 )}

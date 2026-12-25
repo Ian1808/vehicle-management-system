@@ -12,13 +12,13 @@
 }
 
 :root {
-  --background: #ffffff;
+  --background: #f5f3fb;
   --foreground: #18181b;
   color-scheme: light;
 }
 
 :root.dark {
-  --background: #18181b;
+  --background: #17141f;
   --foreground: #f4f4f5;
   color-scheme: dark;
 }
@@ -30,7 +30,7 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-/* The one accent colour. Everything else is neutral or carries a status meaning. */
+/* The brand accent. Repair stages have their own colours in src/lib/stageColors.ts. */
 @theme {
   --color-brand-50: #f4f1fe;
   --color-brand-100: #ece7fb;
