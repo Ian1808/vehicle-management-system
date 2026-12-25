@@ -9,17 +9,18 @@ export type SearchableVehicle = {
     companies?: { name?: string | null } | null
 }
 
+// Includes the earlier stage names, so searches people are used to keep working.
 const STATUS_WORDS: Record<string, string> = {
     intake: 'intake',
-    pending_before_photos: 'pending before photos',
-    in_repair: 'in repair',
-    pending_after_photos: 'pending after photos',
+    pending_before_photos: 'before repair pending before photos',
+    in_repair: 'repairing in repair',
+    pending_after_photos: 'after repair pending after photos',
     completed: 'completed',
     road_ready: 'road ready released collected',
 }
 
 // Lowercase and drop everything that is not a letter or digit, so "BKE 8213"
-// still matches "BKE8213" and "pending-before" matches "Pending Before Photos".
+// still matches "BKE8213" and "pending-before" matches "pending before photos".
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '')
 
 export function vehicleSearchHaystack(vehicle: SearchableVehicle): string {

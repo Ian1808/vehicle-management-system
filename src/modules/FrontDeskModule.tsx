@@ -25,7 +25,7 @@ import VehicleToolbar from '@/components/ui/VehicleToolbar'
 import { filterVehicles } from '@/lib/vehicleSearch'
 import { isReleased, pendingJobs, pendingJobsMessage, vehicleSaveError } from '@/lib/vehicleRules'
 import { fetchAssignmentsForVehicle } from '@/services/assignmentService'
-import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_CHIP_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
+import { applyVehicleFilters, DEFAULT_VEHICLE_FILTERS, STATUS_LABELS, STATUS_ORDER, type VehicleFilters } from '@/lib/vehicleFilters'
 import Icon from '@/components/ui/Icon'
 
 type Vehicle = {
@@ -63,7 +63,7 @@ type CostField = 'intake_cost' | 'market_value' | 'repair_cost'
 
 const DOCUMENT_CATEGORIES = ['grant', 'jpj', 'insurance', 'ber'] as const
 
-const STATUS_STEPS = STATUS_ORDER.map((key) => ({ key, label: STATUS_CHIP_LABELS[key] }))
+const STATUS_STEPS = STATUS_ORDER.map((key) => ({ key, label: STATUS_LABELS[key] }))
 
 function documentLabel(category: string): string {
   return category === 'grant' ? 'Vehicle Grant (VOC)' : category === 'jpj' ? 'JPJ Inspection' : category === 'insurance' ? 'Insurance' : 'BER Form'
@@ -407,7 +407,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
     const docCount = mediaItems.filter(m => m.media_type === 'document').length
     setConfirmModal({
       title: 'Proceed to Workshop',
-      message: `Send vehicle ${selectedVehicle.plate_number} to the workshop for 'Before' photo capture? Documents on file: ${docCount}/4.`,
+      message: `Send vehicle ${selectedVehicle.plate_number} to the workshop for its before repair photos? Documents on file: ${docCount}/4.`,
       confirmText: 'Proceed',
       confirmVariant: 'success',
       onConfirm: async () => {
@@ -415,7 +415,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
         try {
           await updateVehicleStatus(selectedVehicle.id, 'pending_before_photos')
           setSelectedVehicle({ ...selectedVehicle, status: 'pending_before_photos' })
-          showToast('Vehicle status updated to Pending Before Photos!', 'success')
+          showToast('Vehicle status updated to Before Repair!', 'success')
           const list = await fetchActiveVehicles(userRole === 'admin' ? null : userCompanyId)
           setVehicles(list)
         } catch (err) {
@@ -594,7 +594,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
       .filter(m => m.media_type === phase)
       .map(m => ({
         url: m.file_url,
-        title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before' : 'After'})`,
+        title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before Repair' : 'After Repair'})`,
       }))
     setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
   }
@@ -820,9 +820,9 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-[15px] text-zinc-700 dark:text-zinc-300">
                     {selectedVehicle.status === 'intake' && `Complete the mandatory documents (${docCount}/4 on file) before sending the vehicle to the workshop.`}
-                    {selectedVehicle.status === 'pending_before_photos' && `Waiting for the technician to capture the Before photos (${beforePhotos.length}/8 done).`}
-                    {selectedVehicle.status === 'in_repair' && 'Vehicle is in repair — After photos are next in the workflow.'}
-                    {selectedVehicle.status === 'pending_after_photos' && `Waiting for the technician to capture the After photos (${afterPhotos.length}/8 done).`}
+                    {selectedVehicle.status === 'pending_before_photos' && `Waiting for the technician to take the before repair photos (${beforePhotos.length}/8 done).`}
+                    {selectedVehicle.status === 'in_repair' && 'The vehicle is being repaired. The after repair photos come next.'}
+                    {selectedVehicle.status === 'pending_after_photos' && `Waiting for the technician to take the after repair photos (${afterPhotos.length}/8 done).`}
                     {selectedVehicle.status === 'completed' && (restrictedRole
                       ? 'Repair complete — all photo evidence and documents are archived.'
                       : 'Repair complete — all photo evidence and documents are archived. Press “Mark as Road Ready” to confirm vehicle is ready.')}
@@ -851,7 +851,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                         handleSendToWorkshop()
                       }
                     }} className="shrink-0 bg-brand-600 hover:bg-brand-500 text-white px-4 py-2.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer">
-                      <Icon name="arrowRight" /> Proceed to Pending Before Photos
+                      <Icon name="arrowRight" /> Send to workshop
                     </button>
                   )}
                   {editing && stagedStatusChange && (
@@ -1034,7 +1034,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                   {activePhotoGroup === 'before' && (
                     <div className="mt-5">
                       {beforePhotos.length === 0 ? (
-                        <p className={`text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>No Before photos captured yet.</p>
+                        <p className={`text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>No before repair photos yet.</p>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                           {beforePhotos.map((item) => {
@@ -1057,7 +1057,7 @@ export default function FrontDeskModule({ embedded = false, detailOnly = false, 
                   {activePhotoGroup === 'after' && (
                     <div className="mt-5">
                       {afterPhotos.length === 0 ? (
-                        <p className={`text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>No After photos captured yet.</p>
+                        <p className={`text-[13px] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>No after repair photos yet.</p>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                           {afterPhotos.map((item) => {

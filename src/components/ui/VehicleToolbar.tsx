@@ -6,7 +6,7 @@ import {
     activeFilterCount,
     DEFAULT_VEHICLE_FILTERS,
     SORT_OPTIONS,
-    statusChipLabel,
+    statusLabel,
     statusOptionsFor,
     type FilterableVehicle,
     type SortKey,
@@ -39,7 +39,7 @@ export default function VehicleToolbar({
         { key: 'all', label: 'All vehicles', count: total },
         ...statusOptionsFor(vehicles).map((status) => ({
             key: status,
-            label: statusChipLabel(status),
+            label: statusLabel(status),
             count: vehicles.filter((v) => v.status === status).length,
         })),
     ]

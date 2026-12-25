@@ -31,19 +31,9 @@ export const STATUS_ORDER = [
 
 export const STATUS_LABELS: Record<string, string> = {
     intake: 'Intake',
-    pending_before_photos: 'Pending Before Photos',
-    in_repair: 'In Repair',
-    pending_after_photos: 'Pending After Photos',
-    completed: 'Completed',
-    road_ready: 'Road Ready',
-}
-
-// Short chip captions so six statuses still fit on a phone without clipping.
-export const STATUS_CHIP_LABELS: Record<string, string> = {
-    intake: 'Intake',
-    pending_before_photos: 'Before Photos',
-    in_repair: 'In Repair',
-    pending_after_photos: 'After Photos',
+    pending_before_photos: 'Before Repair',
+    in_repair: 'Repairing',
+    pending_after_photos: 'After Repair',
     completed: 'Completed',
     road_ready: 'Road Ready',
 }
@@ -62,10 +52,6 @@ export const NO_PANEL = 'None Assigned'
 export function statusLabel(status?: string | null): string {
     if (!status) return '—'
     return STATUS_LABELS[status] || status.replace(/_/g, ' ')
-}
-
-export function statusChipLabel(status: string): string {
-    return STATUS_CHIP_LABELS[status] || statusLabel(status)
 }
 
 // "PERODUA MYVI (Standard) - 2020" -> "PERODUA MYVI"

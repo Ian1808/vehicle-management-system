@@ -1,5 +1,5 @@
 import { stageColor } from '@/lib/stageColors'
-import { STATUS_ORDER, statusChipLabel } from '@/lib/vehicleFilters'
+import { STATUS_ORDER, statusLabel } from '@/lib/vehicleFilters'
 
 function stageIndex(status: string | null | undefined): number {
     return STATUS_ORDER.findIndex((key) => key === status)
@@ -11,7 +11,7 @@ export function StageProgress({ status }: { status: string }) {
     const color = stageColor(status)
     return (
         <span className="block w-full max-w-36">
-            <span className={`inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold ${color.soft}`}>{statusChipLabel(status)}</span>
+            <span className={`inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold ${color.soft}`}>{statusLabel(status)}</span>
             <span aria-hidden="true" className="mt-1.5 flex gap-[3px]">
                 {STATUS_ORDER.map((key, i) => (
                     <span
@@ -32,7 +32,7 @@ export function StageStepper({ status }: { status: string }) {
         <>
             <div className="sm:hidden">
                 <div className="flex items-baseline justify-between text-sm">
-                    <span className="font-semibold">{statusChipLabel(status)}</span>
+                    <span className="font-semibold">{statusLabel(status)}</span>
                     {current >= 0 && (
                         <span className="text-zinc-600 dark:text-zinc-400">
                             Stage {current + 1} of {STATUS_ORDER.length}
@@ -64,7 +64,7 @@ export function StageStepper({ status }: { status: string }) {
                                       : 'text-zinc-600 dark:text-zinc-400'
                             }`}
                         >
-                            {statusChipLabel(key)}
+                            {statusLabel(key)}
                         </span>
                     </li>
                 ))}

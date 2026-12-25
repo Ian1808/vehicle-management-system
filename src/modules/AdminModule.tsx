@@ -134,9 +134,9 @@ function adminDocumentLabel(category: string): string {
 
 const STATUS_LABELS: Record<string, string> = {
     intake: 'Intake',
-    pending_before_photos: 'Pending Before Photos',
-    in_repair: 'In Repair',
-    pending_after_photos: 'Pending After Photos',
+    pending_before_photos: 'Before Repair',
+    in_repair: 'Repairing',
+    pending_after_photos: 'After Repair',
     completed: 'Completed',
     road_ready: 'Road Ready',
 }
@@ -950,7 +950,7 @@ export default function AdminModule() {
             .filter(m => m.media_type === phase)
             .map(m => ({
                 url: m.file_url,
-                title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before' : 'After'})`,
+                title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before Repair' : 'After Repair'})`,
             }))
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
@@ -1275,7 +1275,7 @@ export default function AdminModule() {
                         <dl className="mb-6 grid grid-cols-2 gap-x-8 rounded-2xl bg-brand-600 px-5 py-2 text-white dark:bg-brand-800 sm:px-7 sm:py-3 lg:grid-cols-4">
                             {[
                                 { label: 'All vehicles', value: fleetStats.total },
-                                { label: 'In repair', value: fleetStats.in_repair },
+                                { label: 'Repairing', value: fleetStats.in_repair },
                                 { label: 'Waiting for photos', value: fleetStats.pending_photos },
                                 { label: 'Completed', value: fleetStats.completed },
                             ].map((stat) => (
@@ -1342,7 +1342,7 @@ export default function AdminModule() {
                                                 <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="users" /> Staff: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.staff}</span></p>
                                                 <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> Techs: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.technicians}</span></p>
                                                 <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> 3rd-Party: <span className={`font-semibold ${isDark ? 'text-rose-300' : 'text-rose-600'}`}>{row.thirdParty}</span></p>
-                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> In Repair: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.inRepair}</span></p>
+                                                <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="wrench" /> Repairing: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.inRepair}</span></p>
                                                 <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="camera" /> Pending Photos: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.pendingBefore + row.pendingAfter}</span></p>
                                                 <p className={isDark ? 'text-zinc-400' : 'text-zinc-500'}><Icon name="check" /> Completed: <span className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{row.completed}</span></p>
                                             </div>
@@ -1505,9 +1505,9 @@ export default function AdminModule() {
                                             className={`border rounded-lg p-2 text-[13px] font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${isDark ? 'bg-zinc-950 border-zinc-700 text-white' : 'bg-white border-zinc-300 text-zinc-800'}`}
                                         >
                                             <option value="intake">Intake</option>
-                                            <option value="pending_before_photos">Pending Before Photos</option>
-                                            <option value="in_repair">In Repair</option>
-                                            <option value="pending_after_photos">Pending After Photos</option>
+                                            <option value="pending_before_photos">Before Repair</option>
+                                            <option value="in_repair">Repairing</option>
+                                            <option value="pending_after_photos">After Repair</option>
                                             <option value="completed">Completed</option>
                                             <option value="road_ready">Road Ready</option>
                                         </select>
@@ -1619,7 +1619,7 @@ export default function AdminModule() {
                             {canEditDetails && adminShowBefore && (
                                 <VehicleAuditGrid
                                     isDark={isDark}
-                                    title={`Technician "Before" Photos (${mediaItems.filter(m => m.media_type === 'photo_before').length}/8 Captured)`}
+                                    title={`Before repair photos (${mediaItems.filter(m => m.media_type === 'photo_before').length}/8 Captured)`}
                                     mediaItems={mediaItems}
                                     phase="before"
                                     vehiclePlate={selectedVehicle.plate_number}
@@ -1632,7 +1632,7 @@ export default function AdminModule() {
                             {canEditDetails && adminShowAfter && (
                                 <VehicleAuditGrid
                                     isDark={isDark}
-                                    title={`Technician "After" Photos (${mediaItems.filter(m => m.media_type === 'photo_after').length}/8 Captured)`}
+                                    title={`After repair photos (${mediaItems.filter(m => m.media_type === 'photo_after').length}/8 Captured)`}
                                     mediaItems={mediaItems}
                                     phase="after"
                                     vehiclePlate={selectedVehicle.plate_number}

@@ -18,8 +18,8 @@ type VehicleGalleryProps = {
 }
 
 const GROUPS = [
-    { key: 'before', type: 'photo_before', label: 'Before' },
-    { key: 'after', type: 'photo_after', label: 'After' },
+    { key: 'before', type: 'photo_before', label: 'Before Repair' },
+    { key: 'after', type: 'photo_after', label: 'After Repair' },
     { key: 'additional', type: 'photo_additional', label: 'Additional' },
 ] as const
 

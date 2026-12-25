@@ -93,7 +93,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
             .filter(m => m.media_type === phase)
             .map(m => ({
                 url: m.file_url,
-                title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before' : 'After'})`,
+                title: `${selectedVehicle?.plate_number ?? ''} - ${PHOTO_CATEGORIES.find(c => c.key === m.category)?.label ?? m.category} (${phase === 'photo_before' ? 'Before Repair' : 'After Repair'})`,
             }))
         setPreviewMedia({ items, index: Math.max(0, items.findIndex(it => it.url === clickedUrl)) })
     }
@@ -232,7 +232,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         }
 
         const catLabel = PHOTO_CATEGORIES.find(c => c.key === categoryKey)?.label || categoryKey
-        const phaseLabel = mediaType === 'photo_before' ? 'BEFORE Repair' : 'AFTER Repair'
+        const phaseLabel = mediaType === 'photo_before' ? 'Before Repair' : 'After Repair'
 
         setConfirmModal({
             title: 'Confirm Photo Upload',
@@ -330,7 +330,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
 
     function handleRemovePhoto(item: MediaItem) {
         if (!selectedVehicle) return
-        const phase = item.media_type === 'photo_before' ? 'BEFORE' : item.media_type === 'photo_after' ? 'AFTER' : 'ADDITIONAL'
+        const phase = item.media_type === 'photo_before' ? 'before repair' : item.media_type === 'photo_after' ? 'after repair' : 'additional'
         const catLabel = item.media_type === 'photo_additional'
             ? item.category.replace(/^extra_/, '').replace(/_[0-9a-f]{8}$/, '').replace(/_/g, ' ')
             : (PHOTO_CATEGORIES.find(c => c.key === item.category)?.label || item.category)
@@ -391,8 +391,8 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         setConfirmModal({
             title: incomplete ? 'Photos Not Fully Submitted' : 'Start Repair',
             message: incomplete
-                ? `Only ${beforeCapturedAngles}/${totalAngles} 'Before' photos captured — ${missing} angle(s) missing. Submit anyway and move ${selectedVehicle.plate_number} to IN REPAIR? The evidence set will stay incomplete.`
-                : `All ${totalAngles} 'Before' photos captured. Move ${selectedVehicle.plate_number} to IN REPAIR?`,
+                ? `Only ${beforeCapturedAngles}/${totalAngles} before repair photos taken — ${missing} angle(s) missing. Submit anyway and move ${selectedVehicle.plate_number} to Repairing? The evidence set will stay incomplete.`
+                : `All ${totalAngles} before repair photos taken. Move ${selectedVehicle.plate_number} to Repairing?`,
             confirmText: incomplete ? 'Submit Anyway' : 'Start Repair',
             confirmVariant: incomplete ? 'danger' : 'success',
             onConfirm: async () => {
@@ -400,7 +400,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                 try {
                     await supabase.from('vehicles').update({ status: 'in_repair' }).eq('id', selectedVehicle.id)
                     setSelectedVehicle({ ...selectedVehicle, status: 'in_repair' })
-                    showToast(incomplete ? `Submitted with ${beforeCapturedAngles}/${totalAngles} Before photos — vehicle moved to In Repair.` : 'Vehicle moved to In Repair!', 'success')
+                    showToast(incomplete ? `Submitted with ${beforeCapturedAngles}/${totalAngles} before repair photos. Vehicle moved to Repairing.` : 'Vehicle moved to Repairing!', 'success')
                 } catch (err) {
                     showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
                 }
@@ -412,7 +412,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         if (!selectedVehicle) return
         setConfirmModal({
             title: 'Finish Repair',
-            message: `Mark ${selectedVehicle.plate_number} as REPAIR COMPLETE and move to Pending After Photos?`,
+            message: `Mark ${selectedVehicle.plate_number} as repaired and move it to After Repair?`,
             confirmText: 'Finish Repair',
             confirmVariant: 'primary',
             onConfirm: async () => {
@@ -420,7 +420,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                 try {
                     await supabase.from('vehicles').update({ status: 'pending_after_photos' }).eq('id', selectedVehicle.id)
                     setSelectedVehicle({ ...selectedVehicle, status: 'pending_after_photos' })
-                    showToast('Vehicle moved to Pending After Photos!', 'success')
+                    showToast('Vehicle moved to After Repair!', 'success')
                 } catch (err) {
                     showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
                 }
@@ -435,8 +435,8 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
         setConfirmModal({
             title: incomplete ? 'Photos Not Fully Submitted' : 'Mark Completed',
             message: incomplete
-                ? `Only ${afterCapturedAngles}/${totalAngles} 'After' photos captured — ${missing} angle(s) missing. Submit anyway and mark ${selectedVehicle.plate_number} as COMPLETED? The evidence set will stay incomplete.`
-                : `All ${totalAngles} 'After' photos captured. Mark ${selectedVehicle.plate_number} as COMPLETED?`,
+                ? `Only ${afterCapturedAngles}/${totalAngles} after repair photos taken — ${missing} angle(s) missing. Submit anyway and mark ${selectedVehicle.plate_number} as COMPLETED? The evidence set will stay incomplete.`
+                : `All ${totalAngles} after repair photos taken. Mark ${selectedVehicle.plate_number} as COMPLETED?`,
             confirmText: incomplete ? 'Submit Anyway' : 'Mark Completed',
             confirmVariant: incomplete ? 'danger' : 'success',
             onConfirm: async () => {
@@ -444,7 +444,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                 try {
                     await supabase.from('vehicles').update({ status: 'completed' }).eq('id', selectedVehicle.id)
                     setSelectedVehicle({ ...selectedVehicle, status: 'completed' })
-                    showToast(incomplete ? `Submitted with ${afterCapturedAngles}/${totalAngles} After photos — vehicle marked Completed.` : 'Vehicle marked as Completed!', 'success')
+                    showToast(incomplete ? `Submitted with ${afterCapturedAngles}/${totalAngles} after repair photos. Vehicle marked Completed.` : 'Vehicle marked as Completed!', 'success')
                 } catch (err) {
                     showToast(err instanceof Error ? err.message : 'Failed to update status', 'error')
                 }
@@ -981,7 +981,7 @@ export default function TechnicianModule({ embedded = false }: { embedded?: bool
                         <SectionHeading
                             isDark={isDark}
                             title="My jobs"
-                            subtitle="Vehicles waiting for photos or in repair. Open one to carry on."
+                            subtitle="Vehicles waiting for photos or being repaired. Open one to carry on."
                         />
 
                         {loading ? (

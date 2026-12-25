@@ -48,8 +48,8 @@ export default function VehicleAuditGrid({ isDark, title, mediaItems, phase, veh
                                 <>
                                     <PhotoThumb
                                         url={uploaded.file_url}
-                                        alt={`${vehiclePlate} - ${cat.label} (${phase === 'before' ? 'Before' : 'After'})`}
-                                        onClick={() => onView(uploaded.file_url, `${vehiclePlate} - ${cat.label} (${phase === 'before' ? 'Before' : 'After'})`)}
+                                        alt={`${vehiclePlate} - ${cat.label} (${phase === 'before' ? 'Before Repair' : 'After Repair'})`}
+                                        onClick={() => onView(uploaded.file_url, `${vehiclePlate} - ${cat.label} (${phase === 'before' ? 'Before Repair' : 'After Repair'})`)}
                                         className="h-24"
                                     />
                                     {onRemove && (
